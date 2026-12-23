@@ -154,7 +154,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   cam.onGrab = () => filmTip('Your camera angle. <b>↑</b> <b>↓</b> give it back to the film &nbsp; <b>←</b> <b>→</b> other place', 5);
   cam.onPlace = p => { const o = (war.world.outposts || []).map(o => ({ o, d: Math.hypot(o.x - p.x, o.z - p.z) })).sort((a, b) => a.d - b.d)[0], t = [...new Set(p.units.map(u => u.team))]; filmTip(`<b>${p.i} / ${p.n}</b> ${o && o.d < 150 ? o.o.name : 'In the field'} ${t.map(k => `<i style="--c:${T[k].color}"></i>`).join('')}`, 2.6); tick(2); };
   function setLook(k) { look = k; R.setTime(k); audio.setMood?.(k); const n = LOOKS.find(l => l[0] === k)[1]; $('bTime').innerHTML = svg(LI[k]); $('bTime').dataset.tip = n; for (const b of $('sT').children) b.classList.toggle('on', b.dataset.k === k); }
-  const nextLook = () => { setLook(LOOKS[(LOOKS.findIndex(l => l[0] === look) + 1) % LOOKS.length][0]); if (bubOn === $('bTime')) { bubOn = null; bubble($('bTime'), `<h3>${$('bTime').dataset.tip}<kbd>T</kbd></h3>`, true); } };
+  const nextLook = () => { setLook(LOOKS[(LOOKS.findIndex(l => l[0] === look) + 1) % LOOKS.length][0]); store.set('look', look); if (bubOn === $('bTime')) { bubOn = null; bubble($('bTime'), `<h3>${$('bTime').dataset.tip}<kbd>T</kbd></h3>`, true); } };
   $('bPause').onclick = () => { paused = !paused; clock(); tick(2); }; $('bSlow').onclick = () => { slow = !slow; clock(); tick(2); }; $('bCine').onclick = () => { setCine(!cine); tick(2); }; $('bTime').onclick = nextLook; $('bMenu').onclick = () => menu(true);
   function deck(on, quick) { if (!on && pick) choose(pick); B.toggle('nodeck', !on); store.set('deck', on ? '1' : '0'); bubble(null); if (!quick) tick(2); } $('bHide').onclick = () => deck(false); $('bDeck').onclick = () => deck(true); if (store.get('deck', '1') === '0') deck(false, true);
   $('bAgain').onclick = () => { if (play.game) return play.again(); if (!log.length) return say('Place some units first'); const l = log.splice(0); reset(); const m = new Map(); for (const r of l) { if (!m.has(r.group)) m.set(r.group, []); queue.push({ id: r.id, team: r.team, x: r.x, z: r.z, yaw: r.yaw, y: r.y, g: m.get(r.group) }); } say('Battle restarted'); };
@@ -196,9 +196,9 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const OPT = [['resolution', 'Sharpness', [[.6, 'Soft'], [.8, 'Light'], [1, 'Normal'], [1.3, 'Sharp']]], ['shadows', 'Shadows'], ['trees', 'Forest'], ['grass', 'Grass'], ['water', 'Water reflections'], ['effects', 'Smoke, light, particles']];
   $('sO').innerHTML = OPT.map(o => `<div class="opt"><span>${o[1]}</span><div class="seg" data-o="${o[0]}">${seg(o[2] || [[0, 'Low'], [1, 'Medium'], [2, 'High'], [3, 'Ultra']], 'v')}</div></div>`).join('');
   function optMarks() { const o = R.getOptions?.() || {}; for (const g of $('sO').querySelectorAll('.seg')) { const v = o[g.dataset.o]; let best = null; for (const b of g.children) if (v !== undefined && (!best || Math.abs(b.dataset.v - v) < Math.abs(best.dataset.v - v))) best = b; for (const b of g.children) b.classList.toggle('on', b === best); } for (const b of qs.children) b.classList.toggle('on', b.dataset.k === store.get('q', 'auto')); }
-  async function setQ(q) { store.set('q', q); store.set('o', '{}'); R.autoQuality = q === 'auto'; if (q === 'auto') { if (R.autodetect) await R.autodetect(); } else R.setQuality(q); optMarks(); }
-  qs.onclick = e => { const b = e.target.closest('button'); if (b) setQ(b.dataset.k); }; $('sT').onclick = e => { const b = e.target.closest('button'); if (b) setLook(b.dataset.k); };
-  $('sO').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.o, v = +b.dataset.v; R.setOption?.(k, v); let o = {}; try { o = JSON.parse(store.get('o', '{}')); } catch {} o[k] = v; store.set('o', JSON.stringify(o)); optMarks(); };
+  async function setQ(q) { store.set('q', q); store.set('o', '{}'); R.own = false; R.autoQuality = q === 'auto'; if (q === 'auto') { if (R.autodetect) await R.autodetect(); } else R.setQuality(q); optMarks(); }
+  qs.onclick = e => { const b = e.target.closest('button'); if (b) setQ(b.dataset.k); }; $('sT').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('look', b.dataset.k); setLook(b.dataset.k); } };
+  $('sO').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.o, v = +b.dataset.v; R.setOption?.(k, v); let o = {}; try { o = JSON.parse(store.get('o', '{}')); } catch {} o[k] = v; R.own = true; store.set('o', JSON.stringify(o)); optMarks(); };
   R.onAutoQuality = () => optMarks(); R.autoQuality = store.get('q', 'auto') === 'auto';
   let fpsOn = store.get('fps', '0') === '1', fN = 0, fT = 0, fW = 0; const fpsMark = () => { $('fps').hidden = !fpsOn; for (const b of $('sFps').children) b.classList.toggle('on', (b.dataset.k === '1') === fpsOn); };
   $('sFps').onclick = e => { const b = e.target.closest('button'); if (!b) return; fpsOn = b.dataset.k === '1'; store.set('fps', b.dataset.k); fpsMark(); }; fpsMark();
@@ -208,7 +208,8 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const mkMark = () => { for (const b of $('sMk').children) b.classList.toggle('on', (b.dataset.k === '1') === mkOn); for (const b of $('sHp').children) b.classList.toggle('on', (b.dataset.k === '1') === hpOn); }; $('sHp').onclick = e => { const b = e.target.closest('button'); if (!b) return; hpOn = b.dataset.k === '1'; store.set('hp', b.dataset.k); mkMark(); }; $('sMk').onclick = e => { const b = e.target.closest('button'); if (!b) return; mkOn = b.dataset.k === '1'; store.set('mk', b.dataset.k); mkMark(); }; mkMark();
   const range = (id, d, f) => { const r = $(id), go = () => { r.style.setProperty('--v', r.value / r.max * 100 + '%'); f(+r.value); }; r.value = store.get(id, d); r.oninput = () => { store.set(id, r.value); audio.unlock(); go(); }; go(); };
   range('sV', .8, v => audio.setVolume(v)); range('sB', .15, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
-  function applyOwn() { try { for (const [k, v] of Object.entries(JSON.parse(store.get('o', '{}')))) R.setOption?.(k, v); } catch {} optMarks(); }
+  function applyOwn() { try { const o = Object.entries(JSON.parse(store.get('o', '{}'))); R.own = o.length > 0; for (const [k, v] of o) R.setOption?.(k, v); } catch {} optMarks(); }
+  if (!store.works()) $('noSave').hidden = false;
 
   /* ---- keys ---- */
   addEventListener('keydown', e => {
@@ -249,7 +250,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   }
   ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });
   play = createPlay({ R, world, war, cam, audio, beacons, store, $, B, T, D, TEAMS, svg, esc, say, tick, feed, O, ctl, get team() { return team; }, get pick() { return pick; }, get cat() { return cat; }, setTeam(t) { setTeam(t); }, setCat(c) { cat = c; cards(); }, choose, cards, menu, fresh, select, get log() { return log; } });
-  cam.leftLook = true; cards(); clock(); setLook('golden'); page('pMain'); paused = true; clock(); optMarks();
+  cam.leftLook = true; cards(); clock(); setLook(LOOKS.some(l => l[0] === store.get('look')) ? store.get('look') : 'golden'); page('pMain'); paused = true; clock(); optMarks();
   return { optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
     frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
     get ctl() { return ctl; }, get play() { return play; }, fresh, orderTo, orderAll,

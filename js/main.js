@@ -11,7 +11,13 @@ import { turn } from './work.js';
 import { createBeacons } from './beacon.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
-const store = { get(k, d) { try { return localStorage.getItem('mudline.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('mudline.' + k, v); } catch {} } };
+// Settings are kept twice: in the storage that all games of this site share (another one may fill it up or empty it) and in a cookie that belongs to this game alone
+const keep = {}, PLAIN = k => k !== 'save' && k !== 'trace' && k !== 'boot'; try { const m = document.cookie.match(/(?:^|; )mudline=([^;]*)/); if (m) Object.assign(keep, JSON.parse(decodeURIComponent(m[1]))); } catch {}
+const store = { get(k, d) { let v = null; try { v = localStorage.getItem('mudline.' + k); } catch {} return v ?? (PLAIN(k) ? keep[k] : undefined) ?? d; },
+  set(k, v) { v = String(v); let ok = false; try { localStorage.setItem('mudline.' + k, v); ok = true; } catch { if (k !== 'trace') try { localStorage.removeItem('mudline.trace'); localStorage.setItem('mudline.' + k, v); ok = true; } catch {} } if (PLAIN(k)) { keep[k] = v; try { document.cookie = `mudline=${encodeURIComponent(JSON.stringify(keep))}; path=${location.pathname.replace(/[^/]*$/, '')}; max-age=34560000; SameSite=Lax`; } catch {} } return ok; },
+  /** does this browser keep anything at all? */
+  works() { let a = false; try { localStorage.setItem('mudline.probe', '1'); a = localStorage.getItem('mudline.probe') === '1'; localStorage.removeItem('mudline.probe'); } catch {} return a || /(?:^|; )mudline=/.test((() => { try { document.cookie = 'mudline_p=1; max-age=60'; return document.cookie.replace('mudline_p=', 'mudline='); } catch { return ''; } })()); } };
+try { navigator.storage?.persist?.(); } catch {}
 const mark = t => { if (location.hash !== '#perf') return; const l = Math.round(performance.now()) + ' ' + t; console.log('# ' + l); store.set('trace', (store.get('trace', '') + l + '\n').slice(-9000)); }; // survives a frozen page; read it with #trace in another tab
 const bar = (p, t) => { if (t) mark('load ' + t); $('lb').setAttribute('transform', `translate(${p * 560} ${112 - p * 118})`); // the mud rises in the logo
   if (t) $('lt').textContent = t; };
@@ -62,8 +68,9 @@ async function start() {
   step.lap = lap;
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
-  step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
-  if (auto && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
+  if (R.ready) await R.ready(); step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
+  const room = +store.get('room', 0); if (!auto && !froze && !R.gpu.soft && room > 0) { R.room = room; R.resize(innerWidth, innerHeight); }
+  if ((auto || !room) && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); if (!R.gpu.soft) store.set('room', R.room); if (!auto) R.setQuality(quality); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
   if (!froze) ui.applyOwn(); else ui.optMarks(); bootDone(); bar(1, 'Ready');
   if (froze && !R.gpu.soft) $('froze').hidden = false;
   $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
