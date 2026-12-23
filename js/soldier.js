@@ -114,6 +114,10 @@ export function buildPoses() {
   // sitting against cover
   S.woundSit = mk({ pel: [0, .13, -.12], pelR: [-24, 0, 0], ch: [-16, 4, 3], hd: [16, 12, 6], fL: [.17, A, .42], fLr: [-2, 12, 0], fR: [-.16, .09, .72], fRr: [-52, -22, 0], kL: [.4, 1, .2], kR: [-.5, 1, 0], w: [-.2, -.2, .18], wR: [40, 40, 0], conf: .6 }, S.woundBack);
   S.crawl = mk({ pel: [0, .15, -.55], pelR: [82, 0, 0], ch: [62, 0, 0], hd: [2, 0, 0], hLw: 0, hL: [.2, -.04, .42], hLr: [-60, 0, 0], opL: .7, w: [-.2, .0, .3], wR: [-58, 24, 0], eL: [1, -.4, 0], eR: [-1, -.4, 0], aim: 0 }, S.prone);
+  // badly hurt and dragging himself along: on the belly with dead legs, on one hip with a hand on the wound, or on the elbows with one useless leg
+  S.dragBelly = mk({ pel: [0, .12, -.55], pelR: [89, 0, 0], ch: [80, 0, 0], hd: [58, 12, 0], fL: [.13, .075, -1.44], fLr: [142, 30, 0], fR: [-.19, .075, -1.42], fRr: [146, -46, 0], kL: [.5, -1, .1], kR: [-.7, -1, .1], hLw: 0, hRw: 0, hL: [.27, .1, .17], hLr: [-84, 20, 0], hR: [-.3, .02, .17], hRr: [-84, -20, 0], opL: .75, opR: .6, eL: [1, -.35, -.15], eR: [-1, -.35, -.15], w: [.02, -.05, -.24], wR: [70, 90, 0], aim: 0, conf: 1 }, S.prone);
+  S.dragSide = mk({ pel: [0, .19, -.55], pelR: [84, 0, -58], ch: [78, 0, -44], hd: [50, 14, -26], fL: [.3, .1, -1.0], fLr: [88, 30, 0], fR: [-.06, .075, -1.44], fRr: [140, -20, -40], kL: [1, .1, .7], kR: [-.6, -.4, .4], hLw: 0, hRw: 0, hL: [.3, .1, .22], hLr: [-80, 0, 0], hR: [.04, -.26, .16], hRr: [10, -70, 96], opL: .8, opR: .35, eL: [1, -.3, .1], eR: [-1, -.45, .1], w: [.02, -.05, -.24], wR: [70, 90, 0], aim: 0, conf: 1 }, S.prone);
+  S.dragLeg = mk({ pel: [0, .13, -.55], pelR: [86, 0, 0], ch: [74, 0, 6], hd: [48, -10, 6], hL: [.26, .06, .22], hLr: [-78, 10, 0], opL: .75, eL: [1, -.35, -.1], w: [-.24, .04, .2], wR: [-72, 34, 0], fR: [-.2, .075, -1.44], fRr: [146, -52, 0], kR: [-.7, -1, .1], fL: [.2, .09, -1.34] }, S.crawl);
   // kneeling work: medic / engineer / mortar
   S.kneelWork = mk({ pel: [0, .44, -.12], pelR: [18, 0, 0], ch: [56, 0, 0], hd: [40, 0, 0], fL: [.16, A, .2], fR: [-.14, A + .08, -.42], fRr: [62, -8, 0], kL: [.4, .3, 1], kR: [-.3, -1, .7], hLw: 0, hRw: 0, hL: [.09, -.07, .6], hLr: [-14, -30, 0], hR: [-.1, -.1, .57], hRr: [-14, 30, 0], opL: .8, opR: .8, w: [.02, -.05, -.24], wR: [70, 90, 0], eL: [1, -.5, 0], eR: [-1, -.5, 0] }, S.crouch);
   S.sit = mk({ pel: [0, .47, -.1], pelR: [-6, 0, 0], ch: [4, 0, 0], hd: [0, 0, 0], fL: [.16, A, .34], fR: [-.16, A, .34], fRr: [0, -8, 0], kL: [.2, 1, 1], kR: [-.2, 1, 1], w: [-.08, -.2, .2], wR: [-64, 26, 0], aim: 0 }, S.ready);
@@ -135,7 +139,7 @@ export class SoldierAnim {
     this.recoil = 0; this.recV = 0; this.flinch = new Float32Array(4); this.flV = new Float32Array(4); this.breath = seed; this.headYaw = 0; this.headPitch = 0; this.slopeX = 0; this.slopeZ = 0; this.speedS = 0; this.dirS = 0;
     this.wPos = new Float32Array(3); this.wQ = new Float32Array(4); this.wQ[3] = 1; this.rag = null; this.fx = new Float32Array(6);
     // input, written by the simulation
-    this.in = { stance: 'stand', up: 0, vx: 0, vz: 0, yaw: 0, aimYaw: 0, aimPitch: 0, lookYaw: 0, lookPitch: 0, lean: 0, hide: false, blind: false, action: null, t: 0, dur: 1, weapon: 'm4', limp: 0, tube: false, suppressed: 0, seat: null, tired: 0 };
+    this.in = { stance: 'stand', up: 0, vx: 0, vz: 0, yaw: 0, aimYaw: 0, aimPitch: 0, lookYaw: 0, lookPitch: 0, lean: 0, hide: false, blind: false, action: null, t: 0, dur: 1, weapon: 'm4', limp: 0, drag: 0, gasp: false, tube: false, suppressed: 0, seat: null, tired: 0 };
   }
   kick(k = 1) { this.recV += 9 * k; }
   hit(yaw, k) { this.flV[0] += Math.cos(yaw) * 9 * k; this.flV[1] += (Math.random() - .5) * 8 * k; this.flV[2] += -Math.sin(yaw) * 9 * k; }
@@ -162,7 +166,8 @@ export class SoldierAnim {
     const loco = !i.seat && !i.wounded && i.stance !== 'prone' ? smooth(.12, .7, this.speedS) : 0;
     const crouch = i.stance === 'crouch' ? 1 : 0;
     if (loco > 0) this.locomotion(T_, dt, loco, crouch);
-    else if (i.stance === 'prone' || i.wounded === 'crawl') this.crawl(T_, dt);
+    else if (i.wounded && i.wounded.startsWith('drag')) this.dragOn(T_, i.wounded);
+    else if (i.stance === 'prone') this.crawl(T_, dt);
     if (i.lean) this.applyLean(T_, i.lean);
     if (i.limp > 0 && loco > 0) { const s = Math.sin(this.phase * Math.PI * 2); T_[P.pel + 1] -= .05 * i.limp * Math.max(0, s); qypr(q0, 0, 0, .12 * i.limp, .1 * i.limp * s); qmul(T_, P.chQ, T_, P.chQ, q0, 0); }
     if (i.action && ACTIONS[i.action]) ACTIONS[i.action].f(T_, clamp(i.t / i.dur, 0, 1), i, this);
@@ -217,6 +222,18 @@ export class SoldierAnim {
       const kx = sd + side * (crouch ? .38 : .12), kz = cd; T_[ok] = lerp(T_[ok], kx, w); T_[ok + 1] = lerp(T_[ok + 1], crouch ? .2 : .1, w); T_[ok + 2] = lerp(T_[ok + 2], kz, w);
       this.stance = this.stance || [0, 0]; this.stance[s] = a[g + 1] < .135 + .02 * runW ? 1 : 0;
     }
+  }
+  /** hurt: reach out, claw into the ground, haul the body after with a jolt, sink down, breathe. `i.drag` counts the hauls, `i.gasp` is the moment he cannot go on */
+  dragOn(T_, key) {
+    const i = this.in, f = i.drag - Math.floor(i.drag), n = Math.floor(i.drag) % 2, e3 = (u, a, b) => { const x = clamp((u - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, r = e3(f, 0, .3) * (1 - e3(f, .34, .7)), up = Math.sin(Math.PI * clamp(f / .3, 0, 1)), p = Math.sin(Math.PI * clamp((f - .28) / .46, 0, 1)), g = this.gaspS = this.gaspS === undefined ? 0 : this.gaspS + ((i.gasp ? 1 : 0) - this.gaspS) * .12, sh = noise1(this.breath * 11) * .03 * (p + g * .5), side = key === 'dragSide', leg = key === 'dragLeg', big = side || leg ? 1 : n ? .75 : 1;
+    // the arm that pulls; on the belly the other one helps half-heartedly
+    T_[P.hL + 1] += r * .4 * big; T_[P.hL + 2] += r * .02 - up * .09 + p * .1; T_[P.hL] += -r * .1 + sh; T_[P.eL + 1] += p * .5; T_[P.opL] = 1 - p; if (!side && !leg) { const q = n ? 1 : .55; T_[P.hR + 1] += r * .4 * q; T_[P.hR + 2] += r * .02 - up * .06 * q + p * .1; T_[P.hR] += r * .09 * q - sh; T_[P.opR] = 1 - p; } if (leg) { T_[P.w + 1] += r * .1; T_[P.w + 2] += p * .03; } if (side) { T_[P.hR] += sh * .6; T_[P.hR + 1] += noise1(this.breath * 2.3) * .02; }
+    // the trunk rises on the arm with the effort and drops again; the head comes up to look, then hangs
+    qypr(q0, 0, (r - .3) * (side ? -.16 : leg ? -.12 : n ? .12 : -.14), -p * .3 - r * .04 + g * .05, sh * 1.4 + p * (n ? .06 : -.06)); qmul(T_, P.chQ, q0, 0, T_, P.chQ); qypr(q0, 0, noise1(this.breath * .6) * .16, -r * .75 - p * .35 + g * (.2 + Math.sin(this.breath * 5) * .07), sh); qmul(T_, P.hdQ, T_, P.hdQ, q0, 0);
+    qypr(q0, 0, p * (n ? -.1 : .1), 0, (side ? .1 : .16) * p * (n ? 1 : -1)); qmul(T_, P.pelQ, q0, 0, T_, P.pelQ); T_[P.pel] += p * (n ? .03 : -.03); T_[P.pel + 1] += p * .015;
+    // legs: one good knee pushes along, whatever is broken is only pulled behind
+    const push = r - p * .55; if (side) { T_[P.fL + 2] += Math.max(0, push) * .3 - p * .2; T_[P.fL] += Math.max(0, push) * .08; } else if (leg) { T_[P.fL + 2] += Math.max(0, push) * .4 - p * .05; T_[P.fL] += Math.max(0, push) * .16; T_[P.kL] += Math.max(0, push) * 1.2; } else { T_[P.fL + 2] -= p * .03; T_[P.fL] += (n ? .04 : -.02) * p; }
+    T_[P.fR + 2] -= p * .05; T_[P.fR] += noise1(this.breath * .8 + 4) * .03 + (n ? .03 : -.03) * p; T_[P.chQ + 0] += 0; const pant = Math.sin(this.breath * 5.2) * (.004 + .012 * (g + (1 - r) * .3)); T_[P.pel + 1] += pant * .3; qypr(q0, 0, 0, -pant * 3); qmul(T_, P.chQ, T_, P.chQ, q0, 0);
   }
   crawl(T_, dt) {
     const w = smooth(.05, .3, this.speedS), d = this.in.wounded ? 1 : 0; if (w <= 0) return; this.phase += dt * this.speedS / (d ? .55 : .8);

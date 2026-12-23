@@ -29,7 +29,7 @@ export class Mind {
   rumor(e, jitter, q = .5) { const now = this.war.time, r = this.war.rnd; let c = this.contacts.get(e); if (c && now - c.t < 4) return; if (!c) this.contacts.set(e, c = { u: e, born: now, t: -99, share: now + 1 }); const a = r() * 6.28, d = r() * jitter; c.x = e.pos.x + Math.cos(a) * d; c.z = e.pos.z + Math.sin(a) * d; c.y = this.war.world.ground(c.x, c.z); c.tr = now; c.q = q; c.vx = c.vz = 0; }
   fresh(e, age) { const c = this.contacts.get(e); return c && this.war.time - c.t < age ? c : null; }
   // contacts a unit may act on: seen or heard recently and already reported over the radio
-  near(x, z, r, age = 25, fn = null) { const now = this.war.time, o = []; for (const c of this.contacts.values()) { if (!c.u.alive || c.u.inside || now - c.tr > age || now < c.share) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < r && (!fn || fn(c))) { c.d = d; o.push(c); } } return o.sort((a, b) => a.d - b.d); }
+  near(x, z, r, age = 25, fn = null) { const now = this.war.time, o = []; for (const c of this.contacts.values()) { if (!c.u.alive || c.u.inside || now - c.tr > age || now < c.share) continue; const d = Math.hypot(c.x - x, c.z - z); if (d >= r) continue; c.d = d; /* before fn looks at it */ if (!fn || fn(c)) o.push(c); } return o.sort((a, b) => a.d - b.d); }
 
   // ------------------------------------------------------------------ command
   update(dt) {
