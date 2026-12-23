@@ -2,6 +2,7 @@
 // bursts, ducks, reloads, throws grenades, flanks, gets pinned, gets wounded, crawls, is treated and gets up again.
 import { Unit, Route, angTo, an } from './unit.js';
 import { clamp, wrap, lerp, damp } from './rigmath.js';
+import { manual, stride } from './pilot.js';
 const WEDGE = [[0, 0], [-4.5, -3.5], [4.5, -3.5], [-9, -7], [9, -7], [0, -8.5], [-5, -12], [5, -12]];
 const EYE = { stand: 1.6, crouch: 1.02, prone: .32 };
 
@@ -22,6 +23,8 @@ export class Man extends Unit {
     const war = this.war, now = war.time; this.supp = Math.max(0, this.supp - dt * (.32 + (this.hide ? .12 : 0))); this.tickWeapons(dt); if (this.action) { this.actT += dt; if (this.actT >= this.actD) { const a = this.action; this.action = null; this.acted?.(a); } }
     if (this.fall > 0) { this.fall -= dt; this.vel.x *= .9; this.vel.z *= .9; this.speed = 0; this.moving = false; this.bodyH = this.fall > .9 ? 1 : .42; if (this.fall <= 0 && !this.down) { this.stance = 'prone'; this.stT = now + .4; } if (this.down) this.bleed(dt); return; }
     if (this.down) return this.tickDown(dt);
+    if (this.pilot) { manual(this, dt); const h = this.stance === 'stand' ? 1.76 : this.stance === 'crouch' ? 1.22 : .42; this.bodyH = damp(this.bodyH, h, 9, dt); return; }
+    if (this.mode === 'pilot') this.mode = 'idle';
     if (now > this.nextThink) { this.nextThink = now + .16 + war.rnd() * .08; this.think(); }
     if (this.mode === 'cover') this.coverClock(dt);
     this.walk(dt); this.point(dt); this.fight(dt);
@@ -51,8 +54,8 @@ export class Man extends Unit {
   // ---------------------------------------------------------------- moving with the squad
   travel() {
     const war = this.war, W = war.world, now = war.time, S = this.squad, L = S.lead, g = S.goal, p = this.pos; this.mode = 'travel'; this.hide = false; this.peekEye = 0; this.lean = 0; this.aim = null; if (!g) { this.setStance('crouch'); this.look(); this.status = 'Waiting for orders'; return; }
-    const near = this.mind().near(p.x, p.z, 260, 40, c => c.u.def.kind !== 'air')[0], gd = Math.hypot(g.x - p.x, g.z - p.z), danger = near || (g.type === 'attack' && gd < 150) || (g.type === 'capture' && gd < 90); this.alert = !!danger; const pace = danger ? (near && near.d < 120 || gd < 90 ? 1.9 : 2.7) : 3.9; const v = pace * (this.def.spd / 5.4) * (this.limp ? .55 : 1); this.up = danger && gd < 70 ? .0 : 0;
-    const verb = { attack: 'Moving to attack', capture: 'Moving to ' + (g.o?.name || 'the outpost'), defend: 'Going to defend ' + (g.o?.name || 'the outpost'), patrol: 'On patrol', overwatch: 'Moving to a lookout', support: 'Following the squad' }[g.type] || 'Moving';
+    const near = this.mind().near(p.x, p.z, 260, 40, c => c.u.def.kind !== 'air')[0], gd = Math.hypot(g.x - p.x, g.z - p.z), danger = near || (g.type === 'attack' && gd < 150) || (g.type === 'capture' && gd < 90); this.alert = !!danger; const pace = danger ? (near && near.d < 120 || gd < 90 ? 1.9 : 2.7) * (war.game ? 1.25 : 1) : war.game ? 5.7 : 3.9; const v = pace * (this.def.spd / 5.4) * (this.limp ? .55 : 1); this.up = danger && gd < 70 ? .0 : 0;
+    const verb = { attack: 'Moving to attack', capture: 'Moving to ' + (g.o?.name || 'the outpost'), defend: 'Going to defend ' + (g.o?.name || 'the outpost'), patrol: 'On patrol', overwatch: 'Moving to a lookout', support: 'Following the squad', order: 'Following your order' }[g.type] || 'Moving';
     if (L === this || L.squad !== S) {
       if (gd < (g.type === 'capture' || g.type === 'defend' ? Math.min(g.o ? g.o.r * .55 : 8, 14) : 6)) return this.holdHere(g); if (now - (S.lagT || 0) > 1) { S.lagT = now; const far = S.men.filter(m => !m.down && m !== this && m.dist(this) > 26 && m.dist(this) < 90).length; S.wait = far >= Math.max(1, S.men.length * .34) && !S.waited; S.waited = S.wait ? (S.wc = (S.wc || 0) + 1) > 7 : far > 0 && S.waited; if (!far) S.wc = 0; }
       if (S.wait) { this.stop(); this.setStance('crouch'); this.look(); this.status = 'Waiting for the squad'; return; }
@@ -77,6 +80,9 @@ export class Man extends Unit {
     if (d > 1 && !(this.holdFail > 3)) { if (!this.go(q.x, q.z, 2.6)) this.holdFail = (this.holdFail || 0) + 1; } else { this.holdFail = 0; this.stop(); if (this.post && this.post.h.alive && d < 1.6) return this.enterPost(); this.setStance(q.type === 'high' ? 'stand' : 'crouch'); this.look(); if (now > (this.moveOn || 0)) { this.moveOn = now + 14 + war.rnd() * 26; if (war.rnd() < .3) this.holdP = null; } }
   }
   enterPost() { const q = this.post.q, p = this.pos; this.inPost = q; p.x = q.x; p.z = q.z; p.y = q.y; this.prev.x = p.x; this.prev.y = p.y; this.prev.z = p.z; this.yaw = this.face = this.aimYaw = q.yaw; this.route.clear(); this.climb = this.war.time; this.status = 'Guarding from a building'; }
+  /** a body whose footing is gone falls, and in water it goes under */
+  slip() { if (this.dying) return; this.dying = true; this.fallV = 0; this.war.fallers.push(this); }
+  plunge(dt) { const W = this.war.world, p = this.pos, g = W.ground(p.x, p.z, p.y + .5), sea = g < -.4; this.fallV -= 9.8 * dt; const y0 = p.y; if (sea && y0 < 0) this.fallV += (-1.1 - this.fallV) * (1 - Math.exp(-4 * dt)) + 9.8 * dt; p.y = Math.max(g, y0 + this.fallV * dt); if (sea && y0 > 0 && p.y <= 0) this.war.fx.splash?.({ x: p.x, y: 0, z: p.z }, 1); if (p.y <= g + .01) { this.dying = false; this.gone = p.y < -3; } }
   leavePost() { if (!this.inPost) return; const h = this.post.h, p = this.pos; if (h && h.enter) { p.x = h.enter.x; p.z = h.enter.z; p.y = this.war.world.ground(p.x, p.z); Object.assign(this.prev, p); } this.inPost = null; this.post = null; this.holdP = null; }
   crowded(c, r) { const S = this.squad; if (S) for (const m of S.men) if (m !== this && m.alive && m.spot && Math.hypot(m.spot.x - c.x, m.spot.z - c.z) < r) return true; let hit = false; this.war.grid.each(c.x, c.z, r, m => { if (m !== this && m.def.kind === 'man' && m.alive && !(m.mode === 'dash')) hit = true; }); return hit; }
   look(i = 0) { const now = this.war.time; if (now > (this.lookT || 0)) { this.lookT = now + 1.4 + this.war.rnd() * 3; const b = this.mode === 'hold' ? this.holdYaw ?? this.yaw : (this.squad?.hy ?? this.yaw) + (i ? (i % 2 ? .7 : -.7) : 0); this.face = this.inPost ? this.inPost.yaw : b + (this.war.rnd() - .5) * .8; this.lookYaw = this.face + (this.war.rnd() - .5) * 1.5; } }
@@ -183,14 +189,14 @@ export class Man extends Unit {
   muzzle() { if (this.view?.fresh) { const m = this.view.muzzle(); if (m) return m; } const s = Math.sin(this.aimYaw), c = Math.cos(this.aimYaw), h = this.blind ? 1.25 : this.down ? .5 : EYE[this.stance] - .1; return { x: this.pos.x + s * .75 - c * .12, y: this.pos.y + h, z: this.pos.z + c * .75 + s * .12 }; }
   // turn weapon and body toward what matters
   point(dt) {
-    const a = this.aim, up = this.up > .5 && !!a; this.upS = damp(this.upS || 0, up ? 1 : 0, 7, dt); const mv = this.speed > .35; if (up) { const dx = a.x - this.pos.x, dz = a.z - this.pos.z, dy = a.y - this.pos.y - (this.peekEye || EYE[this.stance]) + .08, L = Math.hypot(dx, dz) || 1; const y = Math.atan2(dx, dz), k = 1 - Math.exp(-(this.def.id === 'sniper' ? 5 : 8) * dt); this.aimYaw = wrap(this.aimYaw + clamp(wrap(y - this.aimYaw) * k, -5 * dt, 5 * dt)); this.aimPitch += clamp((-Math.atan2(dy, L) - this.aimPitch) * k, -4 * dt, 4 * dt); this.lookYaw = this.aimYaw; }
+    const a = this.aim, up = this.up > .5 && !!a; this.upS = damp(this.upS || 0, up ? 1 : 0, 7, dt); const mv = this.speed > .35; if (up) { const dx = a.x - this.pos.x, dz = a.z - this.pos.z, dy = a.y - this.pos.y - (this.peekEye || EYE[this.stance]) + .08, L = Math.hypot(dx, dz) || 1; const y = Math.atan2(dx, dz), my = !!this.pilot, k = 1 - Math.exp(-(my ? 22 : this.def.id === 'sniper' ? 5 : 8) * dt), mx = (my ? 12 : 5) * dt; this.aimYaw = wrap(this.aimYaw + clamp(wrap(y - this.aimYaw) * k, -mx, mx)); this.aimPitch += clamp((-Math.atan2(dy, L) - this.aimPitch) * k, -mx * .8, mx * .8); this.lookYaw = this.aimYaw; }
     let f = up ? this.aimYaw : mv ? this.heading : this.face; if (up && mv && Math.abs(wrap(this.heading - this.aimYaw)) > 2.2 && this.speed > 3) f = this.heading; // cannot sprint backwards
-    const e = wrap(f - this.yaw), dead = !mv && this.mode !== 'cover' ? .25 : .03; if (Math.abs(e) > dead || this.turning) { this.turning = Math.abs(e) > .04; this.yaw = wrap(this.yaw + clamp(e * 7 * dt, -5.2 * dt, 5.2 * dt)); } if (!up) { this.aimYaw = this.yaw; this.aimPitch = damp(this.aimPitch, 0, 5, dt); if (mv) this.lookYaw = this.yaw; }
+    const e = wrap(f - this.yaw), dead = !mv && this.mode !== 'cover' ? .25 : .03; if (Math.abs(e) > dead || this.turning) { this.turning = Math.abs(e) > .04; const q = this.pilot ? 2 : 1; this.yaw = wrap(this.yaw + clamp(e * 7 * q * dt, -5.2 * q * dt, 5.2 * q * dt)); } if (!up) { this.aimYaw = this.yaw; this.aimPitch = damp(this.aimPitch, 0, 5, dt); if (mv) this.lookYaw = this.yaw; }
   }
   // ---------------------------------------------------------------- legs
   walk(dt) {
     if (this.mode === 'dash' && this.war.time - this.lastDash > 13) { if (this.spot) { this.badSpot = this.spot.id; this.badT = this.war.time + 40; } this.route.clear(); this.spot = null; this.mode = 'idle'; this.want = null; }
-    const war = this.war, W = war.world, now = war.time, p = this.pos; let wx = 0, wz = 0, q = null, v = this.want || 0; if (this.slide && this.mode === 'cover') { const dx = this.slide.x - p.x, dz = this.slide.z - p.z, d = Math.hypot(dx, dz); if (d > .06) { const s = Math.min(1.7, d * 5); wx = dx / d * s; wz = dz / d * s; } else this.slide = null; }
+    const war = this.war, W = war.world, now = war.time, p = this.pos; let wx = 0, wz = 0, q = null, v = this.want || 0; if (this.pilot) { const s = stride(this); wx = this.pilot.mx * s; wz = this.pilot.mz * s; } else if (this.slide && this.mode === 'cover') { const dx = this.slide.x - p.x, dz = this.slide.z - p.z, d = Math.hypot(dx, dz); if (d > .06) { const s = Math.min(1.7, d * 5); wx = dx / d * s; wz = dz / d * s; } else this.slide = null; }
     else if (this.route.pts && v && !(this.action && this.action !== 'signal') && !(this.stopFor > now && this.mode === 'travel')) { q = this.route.next(this.mode === 'dash' ? .75 : 1.15); if (q) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; const last = this.route.i === this.route.pts.length - 1; if (last && d < 1.6) v = Math.max(1, v * d / 1.6); if (now < (this.stT || 0) && this.stance !== 'stand') v *= .3; const dep = W.depth(p.x, p.z); if (dep > .15 && p.y < .2) v *= clamp(1 - dep * .75, .35, 1); if (this.stance === 'prone') v = Math.min(v, .8); else if (this.stance === 'crouch') v = Math.min(v, 2.3); wx = dx / d * v; wz = dz / d * v; if (this.dtT > now) { const a = this.dtS * 1.25, c = Math.cos(a), k = Math.sin(a), x = wx * c + wz * k; wz = wz * c - wx * k; wx = x; } } }
     if (q && this.mode === 'travel') { if (this.stance === 'prone' || this.stance === 'crouch' && !this.sneak) this.setStance('stand'); }
     // keep apart from comrades, step out of the way of vehicles

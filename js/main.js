@@ -8,6 +8,7 @@ import { createCam } from './camera.js';
 import { createWar } from './war.js';
 import { createUI } from './ui.js';
 import { turn } from './work.js';
+import { createBeacons } from './beacon.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
 const store = { get(k, d) { try { return localStorage.getItem('mudline.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('mudline.' + k, v); } catch {} } };
@@ -45,15 +46,16 @@ async function start() {
   if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
   cam.enabled = TEST; const time = { scale: 1, target: 1 };
   R.closest = p => { let m = 99; for (const u of war.units) { const q = u.pos, d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) - (u.def.radius || 2) - 1; if (d < m) m = d; } return m; };
-  const ui = createUI({ R, world, fx, audio, cam, war, time, store, THREE });
+  cam.where = war.at; const beacons = createBeacons(R);
+  const ui = createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE });
 
   const lap = {}; let lt = 0; const L = PERF ? n => { const t = performance.now(); if (n) lap[n] = t - lt; lt = t; } : () => {}; // time per part, only with #perf
   const step = dt => { // dt = real seconds
     time.scale += (time.target - time.scale) * Math.min(1, dt * 8); if (Math.abs(time.scale - time.target) < .01) time.scale = time.target;
     R.timeScale = time.scale; const sdt = dt * time.scale;
     audio.setTimeScale(time.scale); L();
-    cam.update(dt); L('cam');
-    if (sdt > 0) war.update(sdt); L('war');
+    const late = cam.late; if (!late) cam.update(dt); L('cam');
+    if (sdt > 0) war.update(sdt); if (late) cam.update(dt); cam.rig?.post(dt); L('war');
     world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
     ui.update(dt); L('ui');
   };

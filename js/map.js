@@ -29,6 +29,7 @@ export async function loadMap(base) {
   const H = new Float32Array(HN * HN), T = new Float32Array(HN * BN), C = (a, b, c, d) => (9 * (b + c) - a - d) / 16;
   for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) { const k = j * BN, a = B[k + Math.max(i - 1, 0)], c = B[k + Math.min(i + 1, BN - 1)], d = B[k + Math.min(i + 2, BN - 1)], o = j * HN + i * 2; T[o] = B[k + i]; T[o + 1] = C(a, B[k + i], c, d); }
   for (let j = 0; j < BN; j++) { const r0 = Math.max(j - 1, 0) * HN, r1 = j * HN, r2 = Math.min(j + 1, BN - 1) * HN, r3 = Math.min(j + 2, BN - 1) * HN, o = j * 2 * HN; for (let i = 0; i < HN; i++) { H[o + i] = T[r1 + i]; H[o + HN + i] = C(T[r0 + i], T[r1 + i], T[r2 + i], T[r3 + i]); } }
+  relief(H, B, ma, mb, info);
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
     const k = j * HN + i, h = H[k]; if (h < -6) continue; if (i > 1146 && i < 1215 && j > 1412 && j < 1547) { H[k] = 2.0; continue; } // quay: flat bed for the concrete slab
     const m = ((j >> 1) * BN + (i >> 1)) * 4, road = ma[m + 2] / 255;
@@ -37,6 +38,28 @@ export async function loadMap(base) {
   return new GroundMap(H, ma, mb, info);
 }
 
+/** distance (m) from every 4 m cell to the nearest marked one, up to `max` */
+function away(mark, n, max) { const D = new Float32Array(n * n); for (let k = 0; k < n * n; k++) D[k] = mark[k] ? 0 : max; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; let m = D[k]; if (i) m = Math.min(m, D[k - 1] + 4); if (j) { m = Math.min(m, D[k - n] + 4); if (i) m = Math.min(m, D[k - n - 1] + 5.657); if (i < n - 1) m = Math.min(m, D[k - n + 1] + 5.657); } D[k] = m; } for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const k = j * n + i; let m = D[k]; if (i < n - 1) m = Math.min(m, D[k + 1] + 4); if (j < n - 1) { m = Math.min(m, D[k + n] + 4); if (i < n - 1) m = Math.min(m, D[k + n + 1] + 5.657); if (i) m = Math.min(m, D[k + n - 1] + 5.657); } D[k] = m; } return D; }
+// places that stay level: flags, farms, camps [x, z, radius]
+const LEVEL = [[206, 446, 78, 0], [-484, -438, 50], [-452, 304, 52], [20, 26, 55], [345, -490, 52], [572, -92, 74], [455, 468, 66], [-598, 302, 34], [-372, 124, 20], [-520, 214, 20]];
+/** hills, knolls and dips on the islands (roads only rise and fall gently, settlements stay level) and a sea that really gets deep */
+function relief(H, B, ma, mb, info) {
+  const n = BN / 2, wet = new Uint8Array(n * n), road = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * 2 * BN + i * 2, k = j * n + i; wet[k] = B[q] < .9 ? 1 : 0; road[k] = ma[q * 4 + 2] > 60 || ma[(q + 1) * 4 + 2] > 60 || ma[(q + BN) * 4 + 2] > 60 ? 1 : 0; }
+  const dW = away(wet, n, 260), dR = away(road, n, 120), add = new Float32Array(n * n), swell = (x, z) => 12 * smooth(-.42, .45, fbm(x * .0042 + 3.7, z * .0042 - 8.2, 2) * 1.5) ;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (wet[k]) continue; const x = HO + i * 4 + 2, z = HO + j * 4 + 2; let lv = 1, sw = swell(x, z); for (const L of LEVEL) { const d = Math.hypot(x - L[0], z - L[1]); if (d < L[2] + 60) { const w = smooth(L[2], L[2] + 60, d); lv = Math.min(lv, w); sw = (L[3] ?? Math.min(6, swell(L[0], L[1]))) * (1 - w) + sw * w; } } for (const b of info.bridges) for (const [bx, bz] of [[b.ax, b.az], [b.bx, b.bz]]) { const d = Math.hypot(x - bx, z - bz); if (d < 90) { const w = smooth(24, 90, d); lv = Math.min(lv, w); sw *= w; } }
+    const shore = smooth(12, 115, dW[k]), off = smooth(6, 42, dR[k]) * lv, knoll = smooth(-.04, .42, fbm(x * .0092 - 21, z * .0092 + 5, 3) * 1.55), dip = smooth(.05, .5, fbm(x * .0125 + 60, z * .0125 + 31, 2) * 1.5), swamp = 1 - mb[(j * 2 * BN + i * 2) * 4 + 2] / 255;
+    add[k] = (sw * shore + (17 * knoll * (.55 + .45 * smooth(0, .5, noise(x * .021, z * .021) + .3)) - 4.2 * dip * (1 - knoll)) * off * smooth(14, 78, dW[k])) * swamp;
+  }
+  for (let r = 0; r < 2; r++) { const o = add.slice(); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; add[k] = (o[k] * 4 + (o[k - 1] + o[k + 1] + o[k - n] + o[k + n]) * 2 + o[k - n - 1] + o[k - n + 1] + o[k + n - 1] + o[k + n + 1]) / 16; } } // no stairs
+  // back to 1 m with a quadratic spline: no kinks at the cells
+  const pre = () => { const o = new Int16Array(HN), w = new Float32Array(HN * 3); for (let i = 0; i < HN; i++) { const u = Math.max(1, Math.min(n - 2, (i - 2) / 4)), a = Math.max(1, Math.min(n - 2, Math.round(u))), t = u - a; o[i] = a; w[i * 3] = .5 * (.5 - t) ** 2; w[i * 3 + 1] = .75 - t * t; w[i * 3 + 2] = .5 * (.5 + t) ** 2; } return { o, w }; }, { o, w } = pre(), row = new Float32Array(n * HN);
+  for (let j = 0; j < n; j++) for (let i = 0; i < HN; i++) { const q = j * n + o[i], e = i * 3; row[j * HN + i] = add[q - 1] * w[e] + add[q] * w[e + 1] + add[q + 1] * w[e + 2]; }
+  for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
+    const k = j * HN + i, h = H[k]; if (h < -.6) { const d = -h; H[k] = Math.max(-36, -(d + smooth(.6, 6, d) * d * 1.35)); continue; }
+    const q = o[j] * HN + i, e = j * 3, d = row[q - HN] * w[e] + row[q] * w[e + 1] + row[q + HN] * w[e + 2]; if (d > .01) H[k] = h + d; else if (d < -.01) H[k] = Math.max(Math.min(h, 1.5), h + d);
+  }
+}
 export class GroundMap {
   constructor(H, ma, mb, info) { this.H = H; this.ma = ma; this.mb = mb; this.info = info; this.scorch = new Uint8Array(HN * HN); this.dirty = []; this.craters = []; this.version = 0; }
   /** bilinear terrain / seabed height */

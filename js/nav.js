@@ -14,7 +14,7 @@ export function createNav(map, solids, world) {
 
   function buildCell(c) {
     const x = cx(c), z = cz(c); let mn = 1e9, mx = -1e9, av = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const h = map.height(x + i * 2, z + j * 2); av += h; if (h < mn) mn = h; if (h > mx) mx = h; }
-    av /= 9; hgt[c] = av; const s = slp[c] = (mx - mn) / 5; wet5[c] = av < -5 ? 1 : 0; const d = -av, road = map.mask(2, x, z), dk = deck[c];
+    av /= 9; hgt[c] = av; const s = slp[c] = (mx - mn) / 5; wet5[c] = av < -2.8 ? 1 : 0; const d = -av, road = map.mask(2, x, z), dk = deck[c];
     // obstacles
     let trunks = 0, big = 0, hard = 0, foot = 0;
     solids.near(x, z, 4.2, o => {
@@ -35,14 +35,17 @@ export function createNav(map, solids, world) {
       if (!hard && s < .6) a = d > .8 ? 1.5 : (1.25 - road * .3) + s * 2 + trunks * .7 + big * .4;
     }
     if (dk > 0 && d > .8) a = 1.6;
-    if (d > 1.0 && !hard) b = 1 + (d < 1.8 ? 1.2 : 0) + big * .5;
+    if (d > .7 && !hard) b = 1 + (d < 1.8 ? 1.2 + (d < 1 ? 1.5 : 0) : 0) + big * .5;
     cost.foot[c] = f; cost.wheel[c] = w; cost.track[c] = t; cost.amphib[c] = a; cost.boat[c] = b;
   }
-  function buildShips() { // distance to water shallower than 5 m
+  function buildShips() { // distance to water too shallow for a ship (2.8 m)
     const D = clear5, big = 1e6; for (let c = 0; c < N; c++) D[c] = wet5[c] && deck[c] === 0 ? big : 0;
     for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const c = j * NN + i; if (!D[c]) continue; let m = D[c]; if (i) m = Math.min(m, D[c - 1] + 1); if (j) { m = Math.min(m, D[c - NN] + 1); if (i) m = Math.min(m, D[c - NN - 1] + 1.414); if (i < NN - 1) m = Math.min(m, D[c - NN + 1] + 1.414); } D[c] = m; }
-    for (let j = NN - 1; j >= 0; j--) for (let i = NN - 1; i >= 0; i--) { const c = j * NN + i; if (!D[c]) continue; let m = D[c]; if (i < NN - 1) m = Math.min(m, D[c + 1] + 1); if (j < NN - 1) { m = Math.min(m, D[c + NN] + 1); if (i < NN - 1) m = Math.min(m, D[c + NN + 1] + 1.414); if (i) m = Math.min(m, D[c + NN - 1] + 1.414); } D[c] = m; const e = m * NC; cost.ship[c] = e < 18 ? 0 : 1 + Math.max(0, 44 - e) * .07; }
+    for (let j = NN - 1; j >= 0; j--) for (let i = NN - 1; i >= 0; i--) { const c = j * NN + i; if (!D[c]) continue; let m = D[c]; if (i < NN - 1) m = Math.min(m, D[c + 1] + 1); if (j < NN - 1) { m = Math.min(m, D[c + NN] + 1); if (i < NN - 1) m = Math.min(m, D[c + NN + 1] + 1.414); if (i) m = Math.min(m, D[c + NN - 1] + 1.414); } D[c] = m; const e = m * NC; cost.ship[c] = e < 13 ? 0 : 1 + Math.max(0, 46 - e) * .09; }
     for (let c = 0; c < N; c++) if (!D[c]) cost.ship[c] = 0;
+    { // ponds and closed bays are no place for a ship: only water of some size counts
+      const seen = new Uint8Array(N), L = []; for (let s = 0; s < N; s++) { if (seen[s] || !cost.ship[s]) continue; L.length = 0; L.push(s); seen[s] = 1; for (let h = 0; h < L.length; h++) { const c = L[h], i = c % NN; for (const e of [i ? c - 1 : -1, i < NN - 1 ? c + 1 : -1, c - NN, c + NN]) if (e >= 0 && e < N && !seen[e] && cost.ship[e]) { seen[e] = 1; L.push(e); } } if (L.length < 450) for (const c of L) cost.ship[c] = 0; }
+    }
   }
   function markDecks() {
     deck.fill(0); world.bridges.forEach((b, n) => {
@@ -90,7 +93,9 @@ export function createNav(map, solids, world) {
     if (!o.length) o.push({ x: b.x, z: b.z });
     if (key) { if (cache.size > 400) cache.clear(); cache.set(key, o); return o.map(q => ({ x: q.x, z: q.z })); } return o;
   }
-  return { tick, path, ok, nearest, region, build, refresh, bridgeChanged, cost, kinds: KINDS, cell, get version() { return version; }, get nodes() { return gen; } };
+  /** metres of deep water around a place (long ships need more than short ones) */
+  const room = (x, z) => clear5[cell(x, z)] * NC;
+  return { room, tick, path, ok, nearest, region, build, refresh, bridgeChanged, cost, kinds: KINDS, cell, get version() { return version; }, get nodes() { return gen; } };
 }
 
 export function createCover(map, solids, nav) {

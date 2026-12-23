@@ -1,8 +1,10 @@
 // Interface: menu pages, unit dock, hover bubbles, placing, selecting, time controls, saving and continuing a war.
 import { UNITS, TEAMS } from './units-data.js';
 import { createOver } from './over.js';
+import { createControl } from './control.js';
+import { createPlay } from './play.js';
 
-export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) {
+export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE }) {
   const $ = i => document.getElementById(i), B = document.body.classList, cv = $('view');
   const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval']];
   const LOOKS = [['golden', 'Golden hour'], ['day', 'Midday'], ['storm', 'Storm'], ['night', 'Night']];
@@ -34,7 +36,7 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   $('teams').innerHTML = TEAMS.map((t, i) => `<button role="radio" data-t="${t.id}" data-tip="${t.name} team" data-key="${i + 1}" style="--c:${t.color}" aria-label="${t.name} team"></button>`).join('');
   $('cats').innerHTML = CATS.map(c => `<button class="liq" data-c="${c[0]}">${c[1]}</button>`).join('');
   const thumbs = {}; for (const u of UNITS) Promise.resolve(war.thumb(u.id)).then(s => { thumbs[u.id] = s; const im = document.querySelector(`.card[data-u="${u.id}"] img`); if (im) im.src = s; }).catch(() => {});
-  function cards() { $('cards').innerHTML = UNITS.filter(u => u.cat === cat).map(u => `<button class="card liq" data-u="${u.id}"><img alt="" draggable="false" src="${thumbs[u.id] || 'data:,'}"><b>${esc(u.name)}</b></button>`).join(''); marks(); }
+  function cards() { if (play?.cards(cat)) return marks(); $('cards').innerHTML = UNITS.filter(u => u.cat === cat).map(u => `<button class="card liq" data-u="${u.id}"><img alt="" draggable="false" src="${thumbs[u.id] || 'data:,'}"><b>${esc(u.name)}</b>${play?.game ? `<em>$${play.game.price(u.id)}</em>` : ''}</button>`).join(''); marks(); }
   function marks() {
     document.documentElement.style.setProperty('--team', T[team].color);
     for (const b of $('teams').children) { b.classList.toggle('on', b.dataset.t === team); b.setAttribute('aria-checked', b.dataset.t === team); }
@@ -42,21 +44,22 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
     for (const b of $('cards').children) b.classList.toggle('on', b.dataset.u === pick);
     for (const b of $('count').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.n === count);
   }
-  function choose(id) { pick = pick === id ? null : id; cam.leftLook = !pick; if (pick) { select(null); war.preload([pick]); setCine(false); } marks(); dropGhost(); }
+  let play = null, ctl = null; // the paid modes and the hands on a unit's controls
+  function choose(id) { pick = pick === id ? null : id; cam.leftLook = !pick; if (pick) { select(null); if (D[pick]) war.preload([pick]); setCine(false); } marks(); dropGhost(); }
   function setTeam(t) { team = t; marks(); dropGhost(); }
   $('teams').onclick = e => { const b = e.target.closest('button'); if (b) { setTeam(b.dataset.t); tick(2); } };
   $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; cards(); tick(2); } };
   $('cats').addEventListener('pointerover', e => { if (e.target.closest('button')) tick(); });
-  $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { choose(b.dataset.u); tick(2); } };
+  $('cards').onclick = e => { const b = e.target.closest('.card'); if (!b) return; if (b.dataset.up) return play.buyUp(b.dataset.up); if (!b.dataset.u.startsWith('call:') && play?.game && play.game.money[team] < play.game.price(b.dataset.u) && pick !== b.dataset.u) play.poor(); choose(b.dataset.u); tick(2); };
   $('cards').addEventListener('pointermove', e => { // cards swell towards the mouse
     for (const c of $('cards').children) { const r = c.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); c.style.setProperty('--s', (1 + .26 * Math.exp(-((d / 105) ** 2))).toFixed(3)); }
-    const b = e.target.closest('.card'); if (b) bubble(b, unitHtml(D[b.dataset.u]));
+    const b = e.target.closest('.card'); if (b) bubble(b, play?.tip(b) || unitHtml(D[b.dataset.u]));
   });
   $('cards').addEventListener('pointerleave', () => { for (const c of $('cards').children) c.style.removeProperty('--s'); bubble(null); });
   $('cards').addEventListener('wheel', e => { $('cards').scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
   $('count').onclick = e => { const b = e.target.closest('button'); if (b) { count = +b.dataset.n; marks(); dropGhost(); tick(2); } };
 
-  const O = createOver({ $, R, war, cam, T, D, THREE, B, get cine() { return cine; }, get sel() { return sel; }, get on() { return mkOn; }, get bars() { return hpOn; } });
+  const O = createOver({ $, R, war, cam, T, D, THREE, B, get busy() { return !!play?.game || !!ctl?.unit; }, get mine() { return ctl?.unit; }, extra(g, to, circle, W, H, t) { let on = false; if (play?.game) on = play.draw(g, to, circle, W, H, t) || on; if (ctl?.unit) on = ctl.draw(g, to, circle) || on; return on; }, get cine() { return cine; }, get sel() { return sel; }, get on() { return mkOn; }, get bars() { return hpOn; } });
 
   /* ---- placing ---- */
   function dropGhost() { if (ghost) { R.scene.remove(ghost); ghost.userData.dispose?.(); } ghost = null; ghostKey = ''; }
@@ -73,29 +76,29 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   }
   const queue = []; // big groups enter over several frames so the game never hitches
   function put(id, tm, x, z, a, n = 1, quiet) {
-    const g = [], air = D[id].cat === 'air'; let bad = '';
-    for (const [px, pz] of spots(id, x, z, n, a)) { const c = war.canPlace(id, px, pz); if (!c.ok) { bad = c.reason; continue; } queue.push({ id, team: tm, x: c.x ?? px, z: c.z ?? pz, yaw: a, y: air ? entry(id, c.x ?? px, c.z ?? pz) : undefined, g, own: !quiet }); g.push(1); }
+    if (id.startsWith('call:')) return play.useCall(id.slice(5), x, z, a); const G = play?.game && !quiet ? play.game : null; const g = [], air = D[id].cat === 'air'; let bad = '';
+    for (const [px, pz] of spots(id, x, z, n, a)) { const c = G ? G.canDeploy(id, px, pz) : war.canPlace(id, px, pz); if (!c.ok) { bad = c.reason; continue; } const cost = G ? G.price(id) : 0; if (G && !G.buy(id)) { bad = 'Not enough money'; play.poor(); break; } queue.push({ cost, id, team: tm, x: c.x ?? px, z: c.z ?? pz, yaw: a, y: air ? entry(id, c.x ?? px, c.z ?? pz) : undefined, g, own: !quiet }); g.push(1); }
     if (!g.length && !quiet) say(bad || 'No room there'); else if (air && !quiet) say(g.length > 1 ? `${g.length} × ${D[id].name} in the air` : `${D[id].name} is in the air`); g.length = 0; if (n === 1) flush(1);
   }
-  function flush(k) { if (busy) return; while (k-- > 0 && queue.length) { const q = queue.shift(), u = q.save ? war.spawn(q.id, q.team, q.x, q.z, q.yaw) : war.place(q.id, q.team, q.x, q.z, q.yaw, q.y); if (!u) continue; if (q.save) { if (u.enter) u.enter(war.airY(q.id, q.x, q.z)); q.save(u); continue; } if (q.own) O.placed(u); /* a saved unit returns to exactly where it stood */ const r = { id: q.id, team: q.team, x: q.x, z: q.z, yaw: q.yaw, y: q.y, u, group: q.g }; q.g.push(r); log.push(r); } }
+  function flush(k) { if (busy) return; while (k-- > 0 && queue.length) { const q = queue.shift(), u = q.save ? war.spawn(q.id, q.team, q.x, q.z, q.yaw) : war.place(q.id, q.team, q.x, q.z, q.yaw, q.y); if (!u) { if (q.cost && play?.game) play.game.money[q.team] += q.cost; continue; } u.cost = q.cost || 0; if (q.save) { if (u.enter) u.enter(war.airY(q.id, q.x, q.z)); q.save(u); continue; } if (q.own) O.placed(u); /* a saved unit returns to exactly where it stood */ const r = { id: q.id, team: q.team, x: q.x, z: q.z, yaw: q.yaw, y: q.y, u, group: q.g, cost: q.cost, t: war.time }; q.g.push(r); log.push(r); } }
   let gBusy = false;
   // aircraft come in at a height the player can see from here
   function entry(id, x, z) { const c = R.camera, d = Math.hypot(x - c.position.x, z - c.position.z), up = cam.pitch + c.fov * Math.PI / 360 * .28; return war.airY(id, x, z, c.position.y + Math.tan(Math.min(1.2, up)) * d); }
   async function ghostUpdate() {
     O.pole = null;
-    if (!pick || cine || B.contains('menu')) return ghost && dropGhost();
+    if (!pick || cine || ctl?.unit || B.contains('menu') || !D[pick]) { if (pick && !D[pick]) { const h = mouse.in ? (mouse.down?.at || ptr()) : null; if (h && !mouse.down) yaw = facing(h.x, h.z, team, R.camera); play.aimCall(h, yaw); } return ghost && dropGhost(); }
     const key = pick + team; if (ghostKey !== key && !gBusy) { gBusy = true; const g = await war.ghost(pick, team).catch(() => null); gBusy = false; if (key !== pick + team) return; dropGhost(); ghost = g; ghostKey = key; if (g) R.scene.add(g); }
     if (!ghost) return; const h = mouse.in || mouse.down ? (mouse.down?.at || ptr()) : null; ghost.visible = !!h && !cam.dragging; if (!h) return;
-    const c = war.canPlace(pick, h.x, h.z); ghost.position.set(c.x ?? h.x, c.y ?? h.y, c.z ?? h.z); if (!mouse.down) yaw = facing(h.x, h.z, team, R.camera); ghost.rotation.y = yaw; ghost.userData.setOk?.(c.ok); if (D[pick].cat === 'air' && c.ok) { const gy = Math.max(ghost.position.y, 0); ghost.position.y = entry(pick, ghost.position.x, ghost.position.z); O.pole = { x: ghost.position.x, z: ghost.position.z, y0: gy, y1: ghost.position.y, r: Math.min(12, D[pick].radius || 4) }; }
+    const c = play?.game ? play.game.canDeploy(pick, h.x, h.z) : war.canPlace(pick, h.x, h.z); ghost.position.set(c.x ?? h.x, c.y ?? h.y, c.z ?? h.z); if (!mouse.down) yaw = facing(h.x, h.z, team, R.camera); ghost.rotation.y = yaw; ghost.userData.setOk?.(c.ok); if (D[pick].cat === 'air' && c.ok) { const gy = Math.max(ghost.position.y, 0); ghost.position.y = entry(pick, ghost.position.x, ghost.position.z); O.pole = { x: ghost.position.x, z: ghost.position.z, y0: gy, y1: ghost.position.y, r: Math.min(12, D[pick].radius || 4) }; }
   }
   cv.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
     const d = mouse.down; if (d?.at && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) { const h = ptr(); if (h && Math.hypot(h.x - d.at.x, h.z - d.at.z) > 1) { yaw = Math.atan2(h.x - d.at.x, h.z - d.at.z); d.turned = true; } } });
   cv.addEventListener('pointerleave', () => { mouse.in = false; });
   cv.addEventListener('pointerdown', e => { cv.focus({ preventScroll: true }); audio.unlock(); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = { x: e.clientX, y: e.clientY, at: pick ? ptr() : null }; if (e.button === 2) mouse.right = { x: e.clientX, y: e.clientY }; });
   addEventListener('pointerup', e => {
-    if (e.button === 2 && mouse.right) { if (Math.hypot(e.clientX - mouse.right.x, e.clientY - mouse.right.y) < 5 && pick) choose(pick); mouse.right = null; }
+    if (e.button === 2 && mouse.right) { if (Math.hypot(e.clientX - mouse.right.x, e.clientY - mouse.right.y) < 5) { if (pick) choose(pick); else if (sel) orderTo(sel, ptr()); } mouse.right = null; }
     const d = mouse.down; if (e.button !== 0 || !d) return; mouse.down = null; const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-    const mk = moved < 6 ? O.at(e.clientX, e.clientY) : null; if (mk && (!pick || mk.edge)) { if (pick) choose(pick); select(mk.u); if (mk.edge || !sel) cam.follow(mk.u); if (mk.edge) tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
+    if (moved < 6 && !pick && play?.game && play.clickFlag(e.clientX, e.clientY)) return; const mk = moved < 6 ? O.at(e.clientX, e.clientY) : null; if (mk && (!pick || mk.edge)) { if (pick) choose(pick); select(mk.u); if (mk.edge || !sel) cam.follow(mk.u); if (mk.edge) tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
     if (pick && d.at) { if (!d.turned) yaw = facing(d.at.x, d.at.z, team, R.camera); put(pick, team, d.at.x, d.at.z, yaw, count); }
     else if (!pick && moved < 6) { ptr(); select(war.pick(ray)); }
   });
@@ -104,56 +107,67 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
     let b = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== tm) { const q = (u.pos.x - x) ** 2 + (u.pos.z - z) ** 2; if (q < bd) { bd = q; b = u; } }
     return b ? Math.atan2(b.pos.x - x, b.pos.z - z) : Math.atan2(x - c.position.x, z - c.position.z);
   }
-  function undo() { const r = log.at(-1); if (!r) return say('Nothing to take back'); for (const q of [...r.group]) { log.splice(log.indexOf(q), 1); war.remove(q.u); } }
+  function undo() { const r = log.at(-1); if (!r) return say('Nothing to take back'); if (play?.game) { if (war.time - r.t > 10 || r.group.some(q => q.u.hp < q.u.maxHp)) return say('Too late to take that back'); for (const q of r.group) play.game.money[q.team] += q.cost || 0; } for (const q of [...r.group]) { log.splice(log.indexOf(q), 1); war.remove(q.u); } }
 
+  const mineU = u => u.def?.id !== 'hq' && (!play?.game || u.team === play.game.team), worth = u => Math.round(play.game.price(u.def.id) * .5 * u.hp / u.maxHp / 5) * 5;
+  /** right click with a unit chosen: its squad goes there and stays until told otherwise */
+  function orderTo(u, h) {
+    if (!h || !mineU(u)) return; if (u.def.kind === 'sea') { const k = u.navKind(), n = world.nav.nearest(k, h.x, h.z, 60, world.nav.region(k, u.pos.x, u.pos.z) || 0); if (!n) return say('No way there by water'); u.order = { x: n.x, z: n.z }; u.route.clear(); u.plan = null; u.nextThink = 0; O.spot(n.x, n.z, T[u.team].color); tick(2); say(`${u.def.name} is on its way`); return tagText(); } if (!u.squad) return say(u.def.kind === 'air' ? 'Aircraft choose their own way. Take control with V' : 'This unit cannot take orders'); const o = world.outposts.find(o => Math.hypot(o.x - h.x, o.z - h.z) < o.r + 6), s = u.squad, k = u.navKind(), n = world.nav.nearest(k, h.x, h.z, 30, world.nav.region(k, u.pos.x, u.pos.z) || 0); if (!n) return say('They cannot get there');
+    s.force = o && !play?.game?.noFlags ? { type: o.owner === u.team ? 'defend' : 'capture', x: o.x, z: o.z, o } : { type: 'order', x: n.x, z: n.z }; s.orderT = 0; war.minds[u.team].next = 0; O.spot(n.x, n.z, T[u.team].color); tick(2); const m = s.men.length; say(o ? `${m > 1 ? `Squad of ${m}` : u.def.name}: ${o.owner === u.team ? 'hold' : 'take'} ${o.name}` : m > 1 ? `Squad of ${m} is moving` : `${u.def.name} is moving`); tagText();
+  }
   /* ---- hovering and selecting units: a bubble rides above them ---- */
   const tag = $('tag'); let tagU = null;
-  function select(u) { sel = u || null; hov = null; if (!sel) cam.follow(null); else { setCine(false); tick(2); if (cam.following && cam.following !== sel) cam.follow(sel); /* the camera goes along to the newly clicked unit */ } showTag(); }
+  function select(u) { sel = u || null; hov = null; if (sel) { setCine(false); tick(2); } showTag(); } // the camera keeps following whoever it follows; F, Esc or moving away ends that
   function showTag() {
     const u = sel || hov; if (u !== tagU || tag.classList.contains('lite') !== !sel) { tagU = u; tag.hidden = !u; if (!u) return; tag.classList.toggle('lite', !sel); tag.style.setProperty('--c', T[u.team].color);
-      tag.innerHTML = `<h3>${esc((u.def || D[u.id]).name)}</h3><p></p><div class="hp"><i></i></div><nav><button class="liq" data-a="f"><span>Follow</span><kbd>F</kbd></button><button class="liq" data-a="r">Remove</button></nav>`;
+      tag.innerHTML = `<h3>${esc((u.def || D[u.id]).name)}</h3><p></p><div class="hp"><i></i></div><nav><button class="liq" data-a="f"><span>Follow</span><kbd>F</kbd></button>${mineU(u) ? `<button class="liq" data-a="v"><span>Control</span><kbd>V</kbd></button><button class="liq" data-a="r">${play?.game ? 'Sell' : 'Remove'}</button><button class="liq" data-a="o" hidden>Free from your order</button>` : ''}</nav>`;
       tag.animate([{ scale: .5, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,1.7,.4,1)' }); tagText(); }
   }
-  function tagText() { const u = tagU; if (!u) return; tag.querySelector('p').textContent = u.alive ? u.status + (u.kills ? `, ${u.kills} ${u.kills === 1 ? 'kill' : 'kills'}` : '') : 'Out of action'; tag.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; }
-  function tagMove() { const u = tagU; if (!u) return; const on = cam.following === u, fb = tag.querySelector('[data-a=f]'); if (fb.classList.contains('on') !== on) fb.classList.toggle('on', on); v3.copy(u.pos); v3.y += (u.def || D[u.id]).cat === 'infantry' ? 2.4 : Math.min(9, (D[u.id]?.radius || 3) * .9 + 1.5); v3.project(R.camera); const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.2; tag.style.visibility = off ? 'hidden' : '';
-    const h = tag.offsetHeight; tag.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 258, (v3.x + 1) / 2 * innerWidth - 125)).toFixed(1)}px,${Math.max(72, (1 - v3.y) / 2 * innerHeight - h - 14).toFixed(1)}px)`; }
-  tag.onclick = e => { const a = e.target.closest('button')?.dataset.a, u = sel; if (!a || !u) return; tick(2); if (a === 'f') { cam.follow(cam.following === u ? null : u); tagMove(); e.target.closest('button').blur(); } else { select(null); const i = log.findIndex(r => r.u === u); if (i >= 0) { const g = log[i].group; g.splice(g.indexOf(log[i]), 1); log.splice(i, 1); } war.remove(u); } };
+  function tagText() { const u = tagU; if (!u) return; const ob = tag.querySelector('[data-a=o]'); if (ob) ob.hidden = !(u.squad?.force || u.order); const rb = tag.querySelector('[data-a=r]'); if (rb && play?.game) { const t = `Sell $${worth(u)}`; if (rb.textContent !== t) rb.textContent = t; } tag.querySelector('p').textContent = u.alive ? u.status + (u.kills ? `, ${u.kills} ${u.kills === 1 ? 'kill' : 'kills'}` : '') : 'Out of action'; tag.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; }
+  function tagMove() { const u = tagU; if (!u) return; const on = cam.following === u, fb = tag.querySelector('[data-a=f]'); if (fb.classList.contains('on') !== on) fb.classList.toggle('on', on); war.at(u, v3); v3.y += (u.def || D[u.id]).cat === 'infantry' ? 2.4 : Math.min(9, (D[u.id]?.radius || 3) * .9 + 1.5); v3.project(R.camera); const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.2; tag.style.visibility = off ? 'hidden' : '';
+    const h = tag.offsetHeight; tag.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 308, (v3.x + 1) / 2 * innerWidth - 150)).toFixed(1)}px,${Math.max(72, (1 - v3.y) / 2 * innerHeight - h - 14).toFixed(1)}px)`; }
+  tag.onclick = e => { const a = e.target.closest('button')?.dataset.a, u = sel; if (!a || !u) return; tick(2); if (a === 'f') { cam.follow(cam.following === u ? null : u); tagMove(); e.target.closest('button').blur(); } else if (a === 'v') ctl.take(u); else if (a === 'o') { u.order = null; if (u.squad) { u.squad.force = null; u.squad.orderT = 0; } else u.nextThink = 0; tagText(); } else { if (play?.game) { if (war.time - u.lastHit < 5) return say('Not while it is under fire'); play.game.money[u.team] += worth(u); } select(null); if (cam.following === u) cam.follow(null); const i = log.findIndex(r => r.u === u); if (i >= 0) { const g = log[i].group; g.splice(g.indexOf(log[i]), 1); log.splice(i, 1); } war.remove(u); } };
 
   /* ---- time, light, film camera ---- */
   const LI = { golden: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v2M4.5 8l1.4 1.4M19.500 8l-1.400 1.400"/>', day: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', storm: '<path d="M7 15a4 4 0 1 1 .8-7.900A5 5 0 0 1 17.500 8.500 3.300 3.300 0 0 1 17 15M12 12l-2 4h3l-2 4"/>', night: '<path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/>' };
+  function ctlDone() { select(null); cam.follow(null); }
   function clock() { time.target = paused ? 0 : slow ? .25 : 1; $('bPause').innerHTML = svg(paused ? '<path fill="currentColor" d="M8 5l11 7-11 7z"/>' : '<path stroke-width="4" d="M8.500 6v12M15.500 6v12"/>'); $('bPause').dataset.tip = paused ? 'Play' : 'Pause'; $('bPause').classList.toggle('on', paused); $('bSlow').classList.toggle('on', slow); }
   function setCine(on) { if (cine === on) return; cine = on; $('bCine').classList.toggle('on', on); B.toggle('cine', on); if (on) { if (pick) choose(pick); sel = hov = null; showTag(); bubble(null); } cam.director(on, war); filmTip(on ? '<b>←</b> <b>→</b> other place &nbsp; <b>↑</b> <b>↓</b> other angle &nbsp; <b>C</b> or <b>WASD</b> exit' : '', 6); }
   let ftT = 0; function filmTip(h, s) { clearTimeout(ftT); const e = $('film'); if (h) e.innerHTML = h; e.classList.toggle('on', !!h); if (h) ftT = setTimeout(() => e.classList.remove('on'), s * 1000); }
+  cam.onGrab = () => filmTip('Your camera angle. <b>↑</b> <b>↓</b> give it back to the film &nbsp; <b>←</b> <b>→</b> other place', 5);
   cam.onPlace = p => { const o = (war.world.outposts || []).map(o => ({ o, d: Math.hypot(o.x - p.x, o.z - p.z) })).sort((a, b) => a.d - b.d)[0], t = [...new Set(p.units.map(u => u.team))]; filmTip(`<b>${p.i} / ${p.n}</b> ${o && o.d < 150 ? o.o.name : 'In the field'} ${t.map(k => `<i style="--c:${T[k].color}"></i>`).join('')}`, 2.6); tick(2); };
   function setLook(k) { look = k; R.setTime(k); audio.setMood?.(k); const n = LOOKS.find(l => l[0] === k)[1]; $('bTime').innerHTML = svg(LI[k]); $('bTime').dataset.tip = n; for (const b of $('sT').children) b.classList.toggle('on', b.dataset.k === k); }
   const nextLook = () => { setLook(LOOKS[(LOOKS.findIndex(l => l[0] === look) + 1) % LOOKS.length][0]); if (bubOn === $('bTime')) { bubOn = null; bubble($('bTime'), `<h3>${$('bTime').dataset.tip}<kbd>T</kbd></h3>`, true); } };
   $('bPause').onclick = () => { paused = !paused; clock(); tick(2); }; $('bSlow').onclick = () => { slow = !slow; clock(); tick(2); }; $('bCine').onclick = () => { setCine(!cine); tick(2); }; $('bTime').onclick = nextLook; $('bMenu').onclick = () => menu(true);
-  $('bAgain').onclick = () => { if (!log.length) return say('Place some units first'); const l = log.splice(0); reset(); const m = new Map(); for (const r of l) { if (!m.has(r.group)) m.set(r.group, []); queue.push({ id: r.id, team: r.team, x: r.x, z: r.z, yaw: r.yaw, y: r.y, g: m.get(r.group) }); } say('Battle restarted'); };
+  function deck(on, quick) { if (!on && pick) choose(pick); B.toggle('nodeck', !on); store.set('deck', on ? '1' : '0'); bubble(null); if (!quick) tick(2); } $('bHide').onclick = () => deck(false); $('bDeck').onclick = () => deck(true); if (store.get('deck', '1') === '0') deck(false, true);
+  $('bAgain').onclick = () => { if (play.game) return play.again(); if (!log.length) return say('Place some units first'); const l = log.splice(0); reset(); const m = new Map(); for (const r of l) { if (!m.has(r.group)) m.set(r.group, []); queue.push({ id: r.id, team: r.team, x: r.x, z: r.z, yaw: r.yaw, y: r.y, g: m.get(r.group) }); } say('Battle restarted'); };
   let busy = null; // the map is put back as new (craters, houses, trees); units wait until that is done
-  function reset() { queue.length = 0; select(null); war.clear(); log.length = 0; const p = Promise.resolve(world.reset?.()).catch(e => console.warn(e)).then(() => { if (busy === p) busy = null; }); return busy = p; }
+  function reset() { ctl?.drop(); play?.stop(); queue.length = 0; select(null); cam.follow(null); war.clear(); log.length = 0; const p = Promise.resolve(world.reset?.()).catch(e => console.warn(e)).then(() => { if (busy === p) busy = null; }); return busy = p; }
 
   /* ---- saving: the war is written down every few seconds, "Continue game" brings it back ---- */
-  const carried = u => u.inside || u.riding || u.aboard;
+  const carried = u => u.inside || u.riding || u.aboard || u.guest || u.def.id === 'hq' || u.team === undefined;
   function save() {
     if (!started) return; const u = war.units.filter(u => u.alive && !carried(u)).map(u => [u.def?.id || u.id, u.team, +u.pos.x.toFixed(1), +u.pos.z.toFixed(1), +u.yaw.toFixed(2), +(u.hp / u.maxHp).toFixed(2), u.cargo ?? null]);
-    const c = R.camera.position, d = R.camera.getWorldDirection(v3); store.set('save', JSON.stringify({ v: 1, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
+    const c = R.camera.position, d = R.camera.getWorldDirection(v3); if (play.game?.over) return store.set('save', ''); store.set('save', JSON.stringify({ v: 1, g: play.game?.save() || null, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
   }
-  const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && s.u.length ? s : null; } catch { return null; } };
+  const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && (s.u.length || s.g) ? s : null; } catch { return null; } };
   async function load(s) {
-    await reset(); setLook(s.look || 'golden'); await war.preload([...new Set(s.u.map(u => u[0]))].filter(i => D[i]));
+    await reset(); if (s.g) play.begin(s.g.kind, s.g, s.g); setLook(s.look || 'golden'); await war.preload([...new Set(s.u.map(u => u[0]))].filter(i => D[i]));
     for (const [id, tm, x, z, a, hp, cargo] of s.u) if (D[id] && T[tm]) queue.push({ id, team: tm, x, z, yaw: a, save: u => { u.hp = Math.max(1, u.maxHp * hp); if ('cargo' in u) u.cargo = cargo; } });
     s.o?.forEach((o, i) => { if (o && T[o]) world.outposts[i]?.setOwner(o, T[o].color); }); const c = s.c; if (c) cam.setPos(c[0], c[1], c[2], Math.atan2(c[3], c[5]), Math.asin(Math.max(-1, Math.min(1, c[4]))));
   }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); setInterval(() => { if (!B.contains('menu') && !paused) save(); }, 6000);
 
   /* ---- menu ---- */
-  const pages = ['pMain', 'pSet', 'pKeys', 'pCred'], page = p => { for (const i of pages) $(i).hidden = i !== p; if (p === 'pMain') contMark(); };
-  function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${n} ${n === 1 ? 'unit' : 'units'}, ${ago(s.t)}`; }
+  const pages = ['pMain', 'pMode', 'pSet', 'pKeys', 'pCred'], page = p => { for (const i of pages) $(i).hidden = i !== p; if (p === 'pMain') contMark(); };
+  function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${s?.g ? (s.g.kind === 'last' ? `Last Stand, wave ${(s.g.wave || 0) + 1}` : 'Conquest') : `${n} ${n === 1 ? 'unit' : 'units'}`}, ${ago(s.t)}`; }
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
   let wasPaused = false;
-  function menu(on) { if (on === B.contains('menu')) return; if (on) { save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
+  function menu(on) { if (on === B.contains('menu')) return; if (on) { ctl?.drop(); save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
   function begin() { audio.unlock(); audio.setVolume(+$('sV').value); started = true; wasPaused = false; slow = false; menu(false); }
-  $('gNew').onclick = () => { tick(2); reset(); started = true; begin(); cam.flyTo(...(world.start || [-436, 236, 118])); say('Pick a colour and a unit below'); };
+  $('gNew').onclick = () => { tick(2); page('pMode'); play.menu(); };
+  async function fresh(kind, opt) { B.remove('over'); const p = reset(); started = true; begin(); if (kind === 'sandbox') { cam.flyTo(...(world.start || [-436, 236, 118])); say('Pick a colour and a unit below'); return p; } await p; play.begin(kind, opt); }
+  $('gGo').onclick = () => { tick(2); fresh(...play.choice()); };
   $('gCont').onclick = async () => { tick(2); if (started) return menu(false); const s = saved(); if (!s) return; begin(); say('Bringing your army back'); await load(s); };
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { tick(2); page(b.dataset.p); if (b.dataset.p === 'pCred') credits(); } else if (b.classList.contains('back')) { tick(2); page('pMain'); } });
   $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) tick(); });
@@ -162,7 +176,7 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   /* ---- settings ---- */
   const QS = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], qs = $('sQ'), seg = (a, k) => a.map(v => `<button class="liq" data-${k}="${v[0]}">${v[1]}</button>`).join('');
   qs.innerHTML = seg(QS, 'k'); $('sT').innerHTML = seg(LOOKS, 'k');
-  const OPT = [['resolution', 'Sharpness', [[.6, 'Soft'], [.8, 'Light'], [1, 'Normal'], [1.3, 'Sharp']]], ['shadows', 'Shadows'], ['trees', 'Forest and distance'], ['grass', 'Grass'], ['water', 'Water reflections'], ['effects', 'Smoke, light, particles']];
+  const OPT = [['resolution', 'Sharpness', [[.6, 'Soft'], [.8, 'Light'], [1, 'Normal'], [1.3, 'Sharp']]], ['shadows', 'Shadows'], ['trees', 'Forest'], ['grass', 'Grass'], ['water', 'Water reflections'], ['effects', 'Smoke, light, particles']];
   $('sO').innerHTML = OPT.map(o => `<div class="opt"><span>${o[1]}</span><div class="seg" data-o="${o[0]}">${seg(o[2] || [[0, 'Low'], [1, 'Medium'], [2, 'High'], [3, 'Ultra']], 'v')}</div></div>`).join('');
   function optMarks() { const o = R.getOptions?.() || {}; for (const g of $('sO').querySelectorAll('.seg')) { const v = o[g.dataset.o]; let best = null; for (const b of g.children) if (v !== undefined && (!best || Math.abs(b.dataset.v - v) < Math.abs(best.dataset.v - v))) best = b; for (const b of g.children) b.classList.toggle('on', b === best); } for (const b of qs.children) b.classList.toggle('on', b.dataset.k === store.get('q', 'auto')); }
   async function setQ(q) { store.set('q', q); store.set('o', '{}'); R.autoQuality = q === 'auto'; if (q === 'auto') { if (R.autodetect) await R.autodetect(); } else R.setQuality(q); optMarks(); }
@@ -171,26 +185,29 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   R.onAutoQuality = () => optMarks(); R.autoQuality = store.get('q', 'auto') === 'auto';
   let fpsOn = store.get('fps', '0') === '1', fN = 0, fT = 0, fW = 0; const fpsMark = () => { $('fps').hidden = !fpsOn; for (const b of $('sFps').children) b.classList.toggle('on', (b.dataset.k === '1') === fpsOn); };
   $('sFps').onclick = e => { const b = e.target.closest('button'); if (!b) return; fpsOn = b.dataset.k === '1'; store.set('fps', b.dataset.k); fpsMark(); }; fpsMark();
+  // how far plants, ground detail, rocks, houses and units are drawn
+  const VD = [[.6, 'Low'], [.8, 'Medium'], [1, 'Normal'], [1.6, 'Far'], [2.4, 'Very far'], [3.6, 'Ultra']]; $('sVd').innerHTML = seg(VD, 'v');
+  const vdSet = v => { R.setView?.(v); for (const b of $('sVd').children) b.classList.toggle('on', +b.dataset.v === v); }; $('sVd').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.set('vd', b.dataset.v); vdSet(+b.dataset.v); }; vdSet(+store.get('vd', 1));
   const mkMark = () => { for (const b of $('sMk').children) b.classList.toggle('on', (b.dataset.k === '1') === mkOn); for (const b of $('sHp').children) b.classList.toggle('on', (b.dataset.k === '1') === hpOn); }; $('sHp').onclick = e => { const b = e.target.closest('button'); if (!b) return; hpOn = b.dataset.k === '1'; store.set('hp', b.dataset.k); mkMark(); }; $('sMk').onclick = e => { const b = e.target.closest('button'); if (!b) return; mkOn = b.dataset.k === '1'; store.set('mk', b.dataset.k); mkMark(); }; mkMark();
   const range = (id, d, f) => { const r = $(id), go = () => { r.style.setProperty('--v', r.value / r.max * 100 + '%'); f(+r.value); }; r.value = store.get(id, d); r.oninput = () => { store.set(id, r.value); audio.unlock(); go(); }; go(); };
-  range('sV', .8, v => audio.setVolume(v)); range('sB', .5, v => { R.settings.motionBlur = v; });
+  range('sV', .8, v => audio.setVolume(v)); range('sB', .5, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
   function applyOwn() { try { for (const [k, v] of Object.entries(JSON.parse(store.get('o', '{}')))) R.setOption?.(k, v); } catch {} optMarks(); }
 
   /* ---- keys ---- */
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return; const k = e.code, inMenu = B.contains('menu');
-    if (k === 'Escape') { if (inMenu) return $('pMain').hidden ? page('pMain') : started && menu(false); if (pick) return choose(pick); if (sel) return select(null); if (cine) return setCine(false); return menu(true); }
+    if (e.target.tagName === 'INPUT') return; if (ctl.key(e)) return; const k = e.code, inMenu = B.contains('menu');
+    if (k === 'Escape') { if (inMenu) return $('pMain').hidden ? page('pMain') : started && menu(false); if (pick) return choose(pick); if (sel) return select(null); if (cam.following) return cam.follow(null); if (cine) return setCine(false); return menu(true); }
     if (inMenu) return; if (k === 'Space') { e.preventDefault(); if (document.activeElement !== cv) cv.focus({ preventScroll: true }); return; } // Space only flies up
     if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') { e.preventDefault(); return undo(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') { if (!sel && hov) select(hov); if (sel) tag.querySelector('[data-a=f]').click(); } else if (k === 'KeyX') $('bSlow').click(); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
-    else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && e.shiftKey) goTeam(TEAMS[+k[5] - 1].id); else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1]) setTeam(TEAMS[+k[5] - 1].id); else if ((k === 'Delete' || k === 'Backspace') && sel) tag.querySelector('[data-a=r]').click();
+    if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') { if (!sel && hov) select(hov); else if (!sel && cam.following) { cam.follow(null); tick(2); return; } if (sel) tag.querySelector('[data-a=f]').click(); } else if (k === 'KeyX') $('bSlow').click(); else if (k === 'KeyV') { const c = R.camera.position, d = R.camera.getWorldDirection(v3), L = Math.min(160, d.y < -.05 ? c.y / -d.y : 60), u = sel || hov || cam.following || ctl.near({ x: c.x + d.x * L, z: c.z + d.z * L }); if (u) ctl.take(u); else say('No unit here to control'); } else if (k === 'KeyN') play.early(); else if (k === 'KeyB') deck(B.contains('nodeck')); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
+    else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && e.shiftKey) goTeam(TEAMS[+k[5] - 1].id); else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && !play.game) setTeam(TEAMS[+k[5] - 1].id); else if ((k === 'Delete' || k === 'Backspace') && sel) tag.querySelector('[data-a=r]').click();
     if (cine && /^Key[WASDQE]$/.test(k)) setCine(false);
   });
 
   /* ---- live readouts ---- */
   let acc = 0, hv = 0, tallyKey = '';
-  war.on('capture', e => feed(`${tm(e.team)} took ${esc(e.outpost.name)}`));
+  war.on('capture', e => !play?.game && feed(`${tm(e.team)} took ${esc(e.outpost.name)}`));
   war.on('kill', e => { const v = e.victim, k = e.killer; if (!v || (v.def || D[v.id])?.cat === 'infantry' && war.units.length > 24) return; feed(k ? `${tn(k)} destroyed ${tn(v)}` : `${tn(v)} was lost`); });
   const tm = t => `<span style="color:${T[t].color}">${T[t].name}</span>`, tn = u => `<span style="color:${T[u.team].color}">${esc((u.def || D[u.id]).name)}</span>`;
   function feed(h) { if (B.contains('menu')) return; const d = document.createElement('div'); d.innerHTML = h; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); }
@@ -198,7 +215,7 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   let gT = null, gI = 0, gAt = -1e9;
   function goTeam(t) {
     const L = war.units.filter(u => u.team === t && u.alive && !carried(u)); if (!L.length) return say(`${T[t].name} has nobody left`);
-    const now = performance.now(); gI = gT === t && now - gAt < 9000 ? gI + 1 : 0; gT = t; gAt = now; setCine(false); if (pick) choose(pick); select(null);
+    const now = performance.now(); gI = gT === t && now - gAt < 9000 ? gI + 1 : 0; gT = t; gAt = now; setCine(false); if (pick) choose(pick); select(null); cam.follow(null);
     const G = []; for (const u of L) { const air = u.def.cat === 'air', g = !air && G.find(g => !g.air && Math.hypot(g.x - u.pos.x, g.z - u.pos.z) < 75); if (g) { const n = g.u.push(u); g.x += (u.pos.x - g.x) / n; g.z += (u.pos.z - g.z) / n; g.y += (u.pos.y - g.y) / n; } else G.push({ x: u.pos.x, y: u.pos.y, z: u.pos.z, u: [u], air }); }
     G.sort((a, b) => a.air - b.air || b.u.length - a.u.length); const g = G[gI % G.length]; if (g.air) { select(g.u[0]); cam.setPos(g.x - Math.sin(g.u[0].yaw) * 30, g.y + 8, g.z - Math.cos(g.u[0].yaw) * 30); cam.follow(g.u[0]); tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
     let e = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== t && u.def.cat !== 'air') { const q = Math.hypot(u.pos.x - g.x, u.pos.z - g.z); if (q < bd) { bd = q; e = u; } }
@@ -210,13 +227,16 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   function readouts() {
     const s = war.stats(), rows = TEAMS.filter(t => s[t.id] && (s[t.id].alive || s[t.id].lost)), key = rows.map(t => t.id).join();
     if (key !== tallyKey) { tallyKey = key; $('tally').innerHTML = rows.map(t => `<button class="liq" data-t="${t.id}" data-tip="Go to ${t.name}" data-note="Click again for the next group" aria-label="Go to ${t.name} team" style="--c:${t.color}"><i></i><b></b><small></small></button>`).join(''); }
-    rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
+    rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts && !play?.game ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
     if (sel && !war.units.includes(sel)) select(null); if (hov && !war.units.includes(hov)) hov = null; tagText();
   }
+  ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });
+  play = createPlay({ R, world, war, cam, audio, beacons, store, $, B, T, D, TEAMS, svg, esc, say, tick, feed, O, ctl, get team() { return team; }, get pick() { return pick; }, get cat() { return cat; }, setTeam(t) { setTeam(t); }, setCat(c) { cat = c; cards(); }, choose, cards, menu, fresh, select, get log() { return log; } });
   cam.leftLook = true; cards(); clock(); setLook('golden'); page('pMain'); paused = true; clock(); optMarks();
   return { optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
     frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
-    update(dt) { flush(1); ghostUpdate(); if ((acc += dt) > .25) { acc = 0; readouts(); }
-      if (!sel && !pick && !cine && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
+    get ctl() { return ctl; }, get play() { return play; }, fresh, orderTo,
+    update(dt) { flush(1); ghostUpdate(); play.update(dt); if ((acc += dt) > .25) { acc = 0; readouts(); }
+      if (!sel && !pick && !cine && !ctl.unit && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
       tagMove(); O.draw(dt); } };
 }

@@ -33,7 +33,7 @@ export const WPN = {
   naval76: { type: 'shell', dmg: 190, pen: 24, blast: [5.5, 120], power: 3, rate: .8, burst: [2, 4], pause: [2.6, 4], mag: 40, reload: 8, range: 640, best: 480, err: .006, speed: 560, snd: 'naval', fx: 'naval', cal: 76, noise: 700, air: .5, arcs: 1 },
   ciws: { type: 'shell', dmg: 34, pen: 6, blast: [1.5, 14], power: .2, rate: .04, burst: [16, 34], pause: [.4, .9], mag: 900, reload: 5, range: 330, best: 280, err: .009, speed: 1000, snd: 'ciws', fx: 'auto', cal: 20, noise: 460, air: 1, prox: 2.5 },
   torpedo: { type: 'torp', dmg: 1500, pen: 90, blast: [11, 700], power: 12, rate: 2.5, burst: [1, 2], pause: [16, 22], mag: 4, reload: 30, range: 620, best: 520, min: 60, speed: 24, snd: 'torpedo_launch', cal: 533, noise: 120 },
-  cruise: { type: 'missile', dmg: 520, pen: 60, blast: [11, 250], power: 9, rate: 2, burst: [1, 1], pause: [24, 32], mag: 4, reload: 45, range: 1500, best: 1400, min: 150, speed: 140, turn: 1.3, snd: 'missile_launch', fx: 'rocket', cal: 330, noise: 500, guide: 'gps', top: 1 },
+  cruise: { type: 'missile', dmg: 520, pen: 60, blast: [11, 250], power: 9, rate: 2, burst: [1, 1], pause: [15, 20], mag: 4, reload: 34, range: 1500, best: 1400, min: 150, speed: 140, turn: 1.3, snd: 'missile_launch', fx: 'rocket', cal: 330, noise: 500, guide: 'gps', top: 1 },
   depth: { type: 'depth', dmg: 520, pen: 60, blast: [15, 460], power: 8, rate: .6, burst: [3, 4], pause: [7, 10], mag: 12, reload: 20, range: 75, snd: 'rocket_launch', cal: 300, noise: 200 },
 };
 // ---- fighting value of every unit. arm: armour front/side/rear/top. sight in metres, sig: how easily it is noticed
@@ -52,6 +52,7 @@ export const DEF = {
   engineer: inf({ w: ['ak'], mines: 4, value: 1.3 }),
   mortar: inf({ w: ['mortar', 'ak'], ammo: 60, spd: 4.4, value: 2.4 }),
   crew: inf({ w: ['pistol'], value: .5 }),
+  hq: { kind: 'veh', name: 'Headquarters', cat: 'base', domain: 'track', radius: 8, hp: 9000, arm: [6, 6, 6, 5], sight: 210, sig: 5, h: 7, spd: 0, acc: 0, turn: 0, w: [], crewN: 0, value: 8, size: [7.3, 5.3] },
   abrams: veh({ hp: 1050, arm: [70, 24, 12, 10], spd: 13, w: ['apfsds', 'he120', 'coax'], slew: .62, elev: [-.17, .35], crewN: 4, value: 9, tank: 1, smoke: 2, size: [1.85, 4] }),
   merkava: veh({ hp: 1250, arm: [80, 30, 16, 14], spd: 10.5, acc: 1.7, turn: .55, w: ['apfsds', 'he120', 'coax'], slew: .5, elev: [-.15, .35], crewN: 4, value: 11, tank: 1, smoke: 2, aps: 1, size: [2.2, 4.6] }),
   t90: veh({ hp: 920, arm: [66, 21, 10, 9], spd: 14, acc: 2.6, turn: .8, w: ['apfsds', 'he120', 'coax', 'gunMissile'], slew: .6, elev: [-.1, .3], crewN: 3, value: 8, tank: 1, smoke: 2, cook: .6, size: [1.8, 3.6] }),
