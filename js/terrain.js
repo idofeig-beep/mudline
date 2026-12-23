@@ -9,7 +9,7 @@ import { MAP, asset } from './maps.js';
 
 // what the ground is made of and how its colour changes over large distances; a map may bring its own
 const SWAMP_G = {
-  pars: '', rock: .16, under: 'col*vec3(.62,.68,.46)', normal: '',
+  pars: '', even: '0.', grain: '.62+.40*nh_.b+.34*nh_.r', rock: .16, under: 'col*vec3(.62,.68,.46)', normal: '',
   weights: /* glsl */`
       float gr=ma.r*(1.-low*.85), fo=ma.g, rd=smoothstep(.12,.62,ma.b+nf*.35+nn*.2);
       gr=smoothstep(.12,.62,gr+nn*.55+nf*.3); fo=smoothstep(.15,.6,fo+nn*.4-nf*.25);
@@ -64,14 +64,14 @@ export async function createTerrain({ R, map, world, onProgress }) {
       float sc=smoothstep(.10,.75,gd.b+(n2.r-.5)*.35*step(.01,gd.b)); keep=1.-sc; for(int i=0;i<8;i++) w[i]*=keep; w[7]=sc*1.2;
       // near: the two strongest materials from their scans, height-blended. far: average colours + noise, no scans at all
       float fk=smoothstep(farD.x,farD.y,vLodD); vec3 col=vec3(0.); vec2 dn=vec2(0.); float hgt=.5,wR=0.,wG=0.,wRd=0.,wS=0.,wM=0.;
-      if(fk>0.){ float sw=0.; vec3 fc=vec3(0.); for(int i=0;i<8;i++){ float q=w[i]*w[i]; sw+=q; fc+=gMean[i]*q; } sw=1./max(sw,1e-4); vec4 nh_=texture2D(nTex,vW.xz*.41); col=fc*sw*(.62+.34*n2.r+.34*n4.g)*(.62+.40*nh_.b+.34*nh_.r); hgt=mix(.5,.25+.5*n2.g,.8); wR=w[3]*w[3]*sw; wG=w[2]*w[2]*sw; wRd=w[5]*w[5]*sw; wS=w[4]*w[4]*sw; wM=w[0]*w[0]*sw; dn=(n2.rb-.5)*.30; }
+      if(fk>0.){ float sw=0.; vec3 fc=vec3(0.); for(int i=0;i<8;i++){ float q=w[i]*w[i]; sw+=q; fc+=gMean[i]*q; } sw=1./max(sw,1e-4); vec4 nh_=texture2D(nTex,vW.xz*.41); col=fc*sw*(.62+.34*n2.r+.34*n4.g)*(${G.grain}); hgt=mix(.5,.25+.5*n2.g,.8); wR=w[3]*w[3]*sw; wG=w[2]*w[2]*sw; wRd=w[5]*w[5]*sw; wS=w[4]*w[4]*sw; wM=w[0]*w[0]*sw; dn=(n2.rb-.5)*.30; }
       if(fk<1.){ int a0=0,a1=1; float b0=-1.,b1=-1.,b2=0.; for(int i=0;i<8;i++){ float q=w[i]; if(q>b0){ b2=b1;b1=b0;a1=a0;b0=q;a0=i; } else if(q>b1){ b2=b1;b1=q;a1=i; } else b2=max(b2,q); } b0-=b2*.8; b1=max(b1-b2*.8,0.);
         vec2 uv=vW.xz*.29, dx=dFdx(vW.xz)*.29,dy=dFdy(vW.xz)*.29; vec3 an=abs(gNw); if(rockW>.3){ uv=(an.x>an.z?vW.zy:vW.xy)*${G.rock}; uv=mix(vW.xz*.16,uv,step(.32,slope)); dx=vec2(length(dFdx(vW)),0.)*${G.rock}; dy=vec2(0.,length(dFdy(vW)))*${G.rock}; }
         float k=texture2D(nTex,vW.xz*.021).g*7.; float ki=floor(k),kf=smoothstep(.3,.7,fract(k)); vec4 of=vec4(sin(vec2(3.,7.)*ki),sin(vec2(3.,7.)*(ki+1.)))*.73; vec2 u0=uv+(kf<.5?of.xy:of.zw); float mk=abs(kf-.5)*2.;
         vec4 h0; vec3 c0; if(mk<.98){ h0=smp(gN,uv,float(a0),dx,dy,of,kf); c0=smp(gC,uv,float(a0),dx,dy,of,kf).rgb; } else { h0=textureGrad(gN,vec3(u0,float(a0)),dx,dy); c0=textureGrad(gC,vec3(u0,float(a0)),dx,dy).rgb; }
         // from further away the blotches of one tile would show as a grid: fade them towards the average
-        float am=smoothstep(8.,40.,vLodD)*.7; c0=mix(c0,gMean[a0]*(.55+.9*h0.b),a0==3?0.:am); vec2 e=vec2(1.,0.); vec3 c1=c0; vec4 h1=h0;
-        if(b1>.02){ h1=smp(gN,uv*.93,float(a1),dx,dy,of.zwxy,kf); c1=smp(gC,uv*.93,float(a1),dx,dy,of.zwxy,kf).rgb; c1=mix(c1,gMean[a1]*(.55+.9*h1.b),a1==3?0.:am); float hb=.55; vec2 q=vec2(b0+h0.b*hb,b1+h1.b*hb); float mx=max(q.x,q.y)-mix(.16,.75,smoothstep(5.,38.,vLodD)); q=max(q-mx,0.); e=q/(q.x+q.y); }
+        float am=smoothstep(8.,40.,vLodD)*mix(.7,.96,${G.even}); c0=mix(c0,gMean[a0]*mix(.55+.9*h0.b,1.,${G.even}),a0==3?0.:am); vec2 e=vec2(1.,0.); vec3 c1=c0; vec4 h1=h0;
+        if(b1>.02){ h1=smp(gN,uv*.93,float(a1),dx,dy,of.zwxy,kf); c1=smp(gC,uv*.93,float(a1),dx,dy,of.zwxy,kf).rgb; c1=mix(c1,gMean[a1]*mix(.55+.9*h1.b,1.,${G.even}),a1==3?0.:am); float hb=.55; vec2 q=vec2(b0+h0.b*hb,b1+h1.b*hb); float mx=max(q.x,q.y)-mix(.16,.75,smoothstep(5.,38.,vLodD)); q=max(q-mx,0.); e=q/(q.x+q.y); }
         vec3 nc=c0*e.x+c1*e.y; vec3 nh=h0.rgb*e.x+h1.rgb*e.y; float r=1.-fk; col=col*fk+nc*r; dn=dn*fk+(nh.xy*2.-1.)*r; hgt=hgt*fk+nh.b*r;
 #define PICK(i) ((a0==i?e.x:0.)+(a1==i?e.y:0.))
         wR=wR*fk+PICK(3)*r; wG=wG*fk+PICK(2)*r; wRd=wRd*fk+PICK(5)*r; wS=wS*fk+PICK(4)*r; wM=wM*fk+PICK(0)*r; }

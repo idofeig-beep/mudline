@@ -16,12 +16,14 @@ export function createNav(map, solids, world) {
     const x = cx(c), z = cz(c); let mn = 1e9, mx = -1e9, av = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const h = map.height(x + i * 2, z + j * 2); av += h; if (h < mn) mn = h; if (h > mx) mx = h; }
     av /= 9; hgt[c] = av; const s = slp[c] = (mx - mn) / 5; wet5[c] = av < -2.8 ? 1 : 0; const d = -av, road = map.mask(2, x, z), dk = deck[c];
     // obstacles
-    let trunks = 0, big = 0, hard = 0, foot = 0;
+    let trunks = 0, big = 0, hard = 0, foot = 0, inside = 0, lastB = null;
     solids.near(x, z, 4.2, o => {
+      if (o.kind === 'building' && o.obj !== lastB && o.obj?.city) { const b = lastB = o.obj; if (b.alive) { const c = Math.cos(b.yaw), s2 = Math.sin(b.yaw), px = x - b.x, pz = z - b.z; if (Math.max(Math.abs(px * c - pz * s2) - b.w / 2, Math.abs(px * s2 + pz * c) - b.d / 2) < .35) inside = 1; } }
       if (o.y1 < av + .35 || o.y0 > av + 2.2) return; const dx = x - o.x, dz = z - o.z; let e;
       if (o.t === 'cyl') e = Math.hypot(dx, dz) - o.r; else { const u = Math.abs(dx * o.c - dz * o.s) - o.hx, v = Math.abs(dx * o.s + dz * o.c) - o.hz; e = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); }
       if (o.soft) { if (e < 2.4) trunks++; } else { if (e < 2.0) hard++; if (e < 3.4) big++; if (e < .35) foot++; }
     });
+    if (inside) { cost.foot[c] = cost.wheel[c] = cost.track[c] = cost.amphib[c] = cost.boat[c] = cost.swim[c] = 0; return; } // no way through a town house that still stands
     let f = 0, w = 0, t = 0, a = 0, b = 0, sh = 0;
     if (dk > 0) { f = 1; w = 1; t = 1; }
     else {

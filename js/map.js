@@ -24,7 +24,7 @@ export async function loadMap() {
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
     const k = j * HN + i, h = H[k]; if (h < -6) continue; let qy = null; for (const q of qs) if (i > q[0] && i < q[1] && j > q[2] && j < q[3]) { qy = q[4]; break; } if (qy !== null) { H[k] = qy; continue; } // quay: flat bed for the concrete slab
     const m = ((j >> 1) * BN + (i >> 1)) * 4, road = ma[m + 2] / 255;
-    const rough = Math.max(0, 1 - road * 1.3); if (rough > 0) H[k] = h + Q * rough * (.17 * noise(i * .31, j * .31) + .09 * noise(i * .73 + 9, j * .73)) * (h < 0 ? .7 : 1);
+    const rough = Math.max(0, 1 - road * 1.3); if (rough > 0) H[k] = h + Q * rough * (MAP.rough === undefined ? .17 * noise(i * .31, j * .31) + .09 * noise(i * .73 + 9, j * .73) : .15 * noise(i * .27 + j * .13 + 1.3 * noise(i * .05, j * .05), j * .27 - i * .13) + .07 * noise(i * .57 - j * .31, j * .57 + i * .31)) * (h < 0 ? .7 : 1);
   }
   return new GroundMap(H, ma, mb, info);
 }

@@ -26,7 +26,7 @@ export const CANYON = {
   far(map, x, z, h) { const s = map.slope(x, z), g = map.mask(0, x, z), y = h + 5 * noise(x * .004, z * .004); const b = .75 + .5 * (noise(y * .3, 3) * .5 + .5); return h < .2 ? [.10, .075, .05] : s > .8 ? [.30 * b, .135 * b, .075 * b] : g > .5 ? [.10, .12, .045] : [.40, .25, .145]; },
 
   // ------------------------------------------------------------------ the look of the ground. layers: 0 stony dirt, 1 cracked mud, 2 grass, 3 cliff, 4 sand, 5 asphalt, 6 pebbles, 7 burned
-  ground: { spec: .3, rock: .095, under: 'col*vec3(.80,.86,.74)', pars: STRATA + /* glsl */`
+  ground: { grain: '.80+.10*nh_.b*(1.-smoothstep(40.,120.,vLodD))+.17*texture2D(nTex,mat2(.8,.6,-.6,.8)*vW.xz*.137).b+.19*texture2D(nTex,mat2(.6,.8,-.8,.6)*vW.xz*.057).g', even: 'smoothstep(16.,48.,vLodD)', spec: .3, rock: .095, under: 'col*vec3(.80,.86,.74)', pars: STRATA + /* glsl */`
       float duneN(vec2 p,float t){ return sin(p.x*t+sin(p.y*t*.23)*1.7+sin(p.x*t*.11+p.y*t*.17)*2.1); }`,
     weights: /* glsl */`
       float rd=smoothstep(.12,.62,ma.b+nf*.22+nn*.12), pav=smoothstep(.83,.95,ma.b+nf*.05), gr=smoothstep(.15,.62,ma.r+nn*.5+nf*.3), play=smoothstep(.28,.72,ma.g+nn*.3+nf*.2), pe=smoothstep(.30,.75,mb.b+nf*.45+nn*.25)*(1.-pav), sa=smoothstep(.26,.72,mb.r+nn*.45+nf*.22);
@@ -75,8 +75,8 @@ export const CANYON = {
     adobe2: { clay: 1, w: 9.5, d: 8, fh: 2.9, floors: 2, th: .48, roof: 'flat', hp: 560, mat: 'plaster', open: [[[...W(-3.2, 3), ...D(-.4)], W(-3, 0, 3)], [W(-1.6), W(1.8)], [W(-2.6, 2.6), W(0)], [W(1.4), W(-1.6, 1.6)]] },
     adobes: { clay: 1, w: 5.4, d: 5, fh: 2.7, floors: 1, th: .42, roof: 'flat', hp: 260, mat: 'plaster', open: [[D(.9)], [W(0)], [W(0)], [[]]] },
     ruina: { w: 8.5, d: 7, fh: 3, floors: 1, th: .46, roof: 'none', ruin: 1, hp: 320, mat: 'plaster', open: [[[...W(-2.6, 2.7), ...D(.2)]], [W(-1.2)], [W(-2.4, 2.2)], [W(.8)]] },
-    keep: { w: 12, d: 10, fh: 3.6, floors: 2, th: .9, roof: 'flat', hp: 1500, mat: 'stone', open: [[[...W(-4, 4), ...O(0, 1.8, 2.6)], W(-4, -1.4, 1.4, 4)], [W(-2.5, 2.5), W(-2.5, 2.5)], [W(-3, 3), W(-3, 0, 3)], [W(0), W(-2.5, 2.5)]] },
-    turret: { w: 5.6, d: 5.6, fh: 3.2, floors: 2, th: .8, roof: 'flat', hp: 900, mat: 'stone', open: [[D(0), W(0)], [W(0), W(0)], [W(0), W(0)], [W(0), W(0)]] },
+    keep: { clay: 2, w: 12, d: 10, fh: 3.6, floors: 2, th: .9, roof: 'flat', hp: 1500, mat: 'stone', open: [[[...W(-4, 4), ...O(0, 1.8, 2.6)], W(-4, -1.4, 1.4, 4)], [W(-2.5, 2.5), W(-2.5, 2.5)], [W(-3, 3), W(-3, 0, 3)], [W(0), W(-2.5, 2.5)]] },
+    turret: { clay: 2, w: 5.6, d: 5.6, fh: 3.2, floors: 2, th: .8, roof: 'flat', hp: 900, mat: 'stone', open: [[D(0), W(0)], [W(0), W(0)], [W(0), W(0)], [W(0), W(0)]] },
     hangar: { w: 24, d: 26, fh: 7.6, floors: 1, th: .26, roof: 'gable', rh: 3.2, hp: 1100, mat: 'metal', open: [[[[0, 17, 0, 6.4]]], [[[-8, 1.6, 3, 4.6], [0, 1.6, 3, 4.6], [8, 1.6, 3, 4.6]]], [[[-7, 1.2, 0, 2.3], [4, 1.8, 3, 4.6]]], [[[-8, 1.6, 3, 4.6], [0, 1.6, 3, 4.6], [8, 1.6, 3, 4.6]]]] } }; })(),
   buildings: [
     // the village at the oasis: narrow lanes between mud-brick houses
@@ -137,7 +137,7 @@ export const CANYON = {
     for (let j = -800; j < 800; j += 5.2) for (let i = -800; i < 800; i += 5.2) {
       const x = i + R(0, 5.2), z = j + R(0, 5.2), h = H(x, z); if (h < .1) continue; const g = map.mask(0, x, z), s = map.slope(x, z), sand = map.mask(3, x, z), play = map.mask(1, x, z), peb = map.mask(5, x, z), n = fbm(x * .013, z * .013, 3), q = r();
       if (s > 1.15) { // faces of the walls: real scanned rock grows out of the smooth stone
-        const N = map.normal(x, z, {}, 2); if (q < .085 && h < 46 && H(x - N.x * 7, z - N.z * 7) > h + 5 && H(x + N.x * 5, z + N.z * 5) < h - 3) { const a = Math.atan2(N.x, N.z), k = R(4.5, 9); scat.push({ m: pick(['cliff1', 'cliff2']), x: x - N.x * k * .52, z: z - N.z * k * .52, y: h - k * .7, s: k, sy: R(.9, 1.5), yaw: a + R(-.3, .3), tilt: 0 }); } continue; }
+        continue; }
       // fallen blocks at the foot of the walls
       let foot = 0; if (s < .75) for (let k = 0; k < 6; k++) { const a = k * 1.047; if (H(x + Math.cos(a) * 11, z + Math.sin(a) * 11) > h + 8) { foot = 1; break; } }
       if (foot && q < .22 && free(x, z, 1.5, 6)) { const k = Math.pow(r(), 2.4) * 3.6 + .5; rocks.push({ x, z, s: k, yaw: R(0, 6.28), t: r() * 4 | 0 }); put(x, z, k); continue; }

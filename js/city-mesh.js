@@ -19,7 +19,7 @@ async function lodSet({ R, kit, mS, root, groups, near: NEAR, free, tick }) {
   return { make, hide, get stats() { return { near: groups.filter(g => g.n).length, cells: cells.size }; } };
 }
 export async function createCityMeshes({ R, world, kit, mS, root, onProgress }) {
-  const L = world.buildings.filter(b => b.city), C = 110, st = new Map(), look = (B, b) => { const vr = rng(b.id * 57 + 1), l = .84 + vr() * .3, w = (vr() - .5) * .14; B.vr = [l * (1 + w), l, l * (1 - w)]; B.dirt = .15 + vr() * .5; };
+  const L = world.buildings.filter(b => b.city), C = 110, st = new Map(), look = (B, b) => { const vr = rng(b.id * 57 + 1), l = .84 + vr() * .3, w = (vr() - .5) * .14; B.vr = [l * (1 + w), l, l * (1 - w)]; B.dirt = .05; };
   const groups = L.map(b => { const g = { b, x: b.x, y: b.y, z: b.z, r: b.r, cell: Math.floor(b.x / C) + '_' + Math.floor(b.z / C), far(B) { look(B, b); farCity(B, b, describeCity(b)); }, near(B) { look(B, b); buildIntact(B, b); if (!b.frac) b.desc = null; } }; st.set(b, g); return g; }), set = await lodSet({ R, kit, mS, root, groups, near: 125, free: true, tick: k => onProgress(.62 + .08 * k, 'Raising the buildings') });
   const map = new Map(L.map(b => { const g = st.get(b); return [b, { get visible() { return !g.off; }, set visible(v) { set.hide(g, !v); } }]; }));
   return { map, dirty(b) { st.get(b).dirty = true; return map.get(b); }, reset(b, broken) { const g = st.get(b); set.hide(g, false); if (broken && g.n) g.dirty = true; R.staticShadowDirty = true; }, get stats() { return set.stats; } };

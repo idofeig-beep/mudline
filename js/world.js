@@ -100,7 +100,7 @@ export async function createWorld({ R, onProgress = () => {} }) {
   function hurtBuilding(b, dmg, x, y, z) { // the general condition; the visible holes come from fracture.js
     if (!b.alive) return; b.hp -= dmg; if (b.keep) b.hp = Math.max(b.hp, b.maxHp * .36); /* the headquarters has its own health */ const f = b.hp / b.maxHp; b.stage = f <= 0 ? 3 : f < .35 ? 2 : f < .7 ? 1 : 0; if (f > 0) return;
     b.alive = false; b.hp = 0; b.posts.length = 0; world.audio?.play('building_collapse', { x: b.x, y: b.y + 2, z: b.z }, { vol: 1 }); world.cam?.shake?.({ x: b.x, y: b.y, z: b.z }, 1.1);
-    if (b.kind === 'tower') { b.solids.splice(0).forEach(s => solids.remove(s)); b.platforms.splice(0).forEach(p => solids.removePlatform(p)); vis.props.topple(b, b.x - x, b.z - z); nav.refresh(b.x, b.z, b.r + 3); } else vis.props.frac.collapse(b, { x, y, z });
+    if (b.kind === 'tower') { b.solids.splice(0).forEach(s => solids.remove(s)); b.platforms.splice(0).forEach(p => solids.removePlatform(p)); vis.props.topple(b, b.x - x, b.z - z); nav.refresh(b.x, b.z, b.r + 3); } else { vis.props.frac.collapse(b, { x, y, z }); world.collapsed?.(b); }
   }
   world.structureLost = b => hurtBuilding(b, 1e9, b.frac?.last?.x ?? b.x, b.y + 1, b.frac?.last?.z ?? b.z);
   /** what a blast does to walls depends on the weapon, read from its size: small and strong = shaped charge or arrow shot, medium = high explosive shell, large = artillery and bombs */
