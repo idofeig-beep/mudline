@@ -48,8 +48,16 @@ body.clean #hud,body.menu #hud{opacity:0}body.clean #hud *,body.menu #hud *{poin
 #bar button{width:46px;height:46px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
 #bar button:hover{transform:scale(1.16)}#bar button.on{color:#1b1813;--fill:var(--bone)}
 /* unit dock */
-#dock{position:absolute;left:50%;bottom:14px;translate:-50% 0;width:max-content;max-width:calc(100vw - 24px);background:var(--panel);border-radius:28px;padding:9px 12px 10px;transition:translate .45s cubic-bezier(.3,.9,.3,1),opacity .3s}
-body.cine #dock{translate:-50% 130%;opacity:0}
+#deck{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;gap:8px;align-items:stretch;width:max-content;max-width:calc(100vw - 24px);pointer-events:none!important;transition:translate .45s cubic-bezier(.3,.9,.3,1),opacity .3s}#deck>*{pointer-events:auto}
+#dock{background:var(--panel);border-radius:28px;padding:9px 12px 10px;min-width:0}
+body.cine #deck,body.ctl #deck{translate:-50% 130%;opacity:0}
+#deck{transition:translate .5s cubic-bezier(.4,0,.2,1),scale .5s cubic-bezier(.4,0,.2,1),opacity .35s,visibility 0s}body.nodeck:not(.cine):not(.ctl) #deck{translate:calc(50vw - 150px) calc(-100vh + 60px);scale:.06;opacity:0;visibility:hidden;transition:translate .5s cubic-bezier(.4,0,.2,1),scale .5s cubic-bezier(.4,0,.2,1),opacity .2s .3s,visibility 0s .5s}body.nodeck #deck *{pointer-events:none}
+#bar #bDeck{display:none;width:auto;border-radius:23px;min-width:46px;padding:0 13px;gap:8px;align-items:center;justify-content:center}#bDeck b{font:800 19px/1 var(--h)}#bDeck b:empty{display:none}body.nodeck #bar #bDeck{display:inline-flex;animation:popin .4s .3s var(--spring) both}@keyframes popin{from{scale:0}}body.cine #bar #bDeck,body.ctl #bar #bDeck{display:none}#bHide{width:36px;height:36px;padding:0;flex:0 0 auto;margin-left:6px;display:grid;place-items:center;background:var(--soft);border-radius:50%;color:var(--bone)}#bHide:hover{color:var(--bone)}#bHide svg{width:19px;height:19px}
+/* money, the same kind of panel, right next to the units */
+#cash{display:none;flex:0 0 auto;min-width:152px;background:var(--panel);border-radius:28px;padding:12px 18px 12px;flex-direction:column;justify-content:center;position:relative;overflow:hidden;isolation:isolate}body.game #cash{display:flex}
+#cash::before{content:'';position:absolute;z-index:-1;left:-20%;width:240%;height:130%;top:calc(100% - var(--full,0)*62%);background:color-mix(in srgb,var(--mud) 46%,#1b1813);-webkit-mask:var(--wave) 0 0/50% 100%;mask:var(--wave) 0 0/50% 100%;transition:top .8s cubic-bezier(.2,.8,.3,1);animation:slosh 7s linear infinite}@keyframes slosh{to{translate:-41.6% 0}}
+#cash b{font:800 40px/.95 var(--h);letter-spacing:-.3px}#cash b.up{animation:bump .3s var(--spring)}#cash b.no{animation:no .35s}@keyframes bump{from{transform:scale(1.13)}}@keyframes no{25%{transform:translateX(-7px)}60%{transform:translateX(6px)}}
+#cash p{margin:5px 0 0;font-size:15px;line-height:1.3;color:var(--dim)}#cash p b{font:700 19px/1 var(--h);color:var(--bone);letter-spacing:0}
 #row{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;margin-bottom:7px}
 #teams{display:flex;gap:7px;padding-left:4px}
 #teams button{width:30px;height:30px;min-height:30px;border-radius:50%;background:var(--c);transition:transform .28s var(--spring),box-shadow .2s;box-shadow:inset 0 -5px 8px #0004}
@@ -63,6 +71,28 @@ body.cine #dock{translate:-50% 130%;opacity:0}
 .card img{position:absolute;inset:3px 4px 19px;width:calc(100% - 8px);height:calc(100% - 21px);object-fit:contain;filter:drop-shadow(0 4px 4px #000a)}
 .card b{position:absolute;left:4px;right:4px;bottom:4px;text-align:center;font:600 15px/1 var(--h);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card:not(.on):not(:hover)::before{opacity:.0}
+.card em{position:absolute;right:6px;top:5px;font:700 15px/1 var(--h);font-style:normal;color:var(--bone);background:#0007;border-radius:9px;padding:3px 7px}.card.poor em{color:#ff9d7a}.card.poor img,.card.poor svg{opacity:.42}.card.max em{color:var(--dim)}
+.card svg{position:absolute;left:50%;top:44%;width:36px;height:36px;translate:-50% -50%;stroke-width:1.7}.card .pips{position:absolute;left:8px;top:8px;display:flex;flex-direction:column-reverse;gap:2.5px}.card .pips i{width:6px;height:6px;border-radius:50%;background:#ffffff2b}.card .pips i.on{background:var(--mud)}
+body.game #teams{display:none}
+/* top centre: the flags of Conquest, the headquarters of Last Stand */
+#goal{position:absolute;left:50%;top:14px;translate:-50% 0;display:none;gap:6px;align-items:center}body.game #goal{display:flex}
+#goal .f{width:44px;height:44px;min-height:44px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff22 0);display:grid;place-items:center;transition:transform .28s var(--spring);filter:drop-shadow(0 2px 5px #0009)}#goal .f:hover{transform:scale(1.16)}#goal .f span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) var(--own,0%),#1b1813);font:800 20px/1 var(--h)}#goal .f.fight span{animation:fight .7s infinite alternate}@keyframes fight{to{background:var(--bone);color:#1b1813}}#goal .f.star{box-shadow:0 0 0 3px var(--bone)}
+#base{background:var(--panel);border-radius:26px;padding:9px 20px 11px;width:min(430px,46vw)}#base div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font:700 21px/1.1 var(--h)}#base small{font:500 15px/1 var(--b);color:var(--dim)}#base u{display:block;height:12px;border-radius:6px;background:#ffffff1f;margin-top:7px;overflow:hidden;text-decoration:none}#base u i{display:block;height:100%;border-radius:6px;background:var(--team);transition:width .4s}#base.low u i{background:#e0552f}
+#bWave{background:var(--panel);border-radius:26px;padding:0 18px;min-height:52px;font:700 19px/1.05 var(--h)}#bWave small{display:block;font:500 14px/1.2 var(--b);color:var(--dim)}#bWave:hover{transform:scale(1.05)}
+/* big news */
+#ann{position:absolute;left:50%;top:21%;translate:-50% 0;text-align:center;pointer-events:none!important;opacity:0;transform:scale(.8);transition:opacity .25s,transform .4s var(--spring);text-shadow:0 2px 14px #000b,0 0 3px #0009;white-space:nowrap}#ann.on{opacity:1;transform:none}#ann b{display:block;font:800 58px/.95 var(--h);color:var(--c,var(--bone))}#ann span{font:600 22px/1.3 var(--h)}
+/* holding the controls of a unit */
+#ctl{position:absolute;z-index:2;left:50%;bottom:16px;translate:-50% 130%;opacity:0;display:grid;grid-template-columns:auto auto;gap:6px 8px;justify-content:center;pointer-events:none!important;transition:translate .4s cubic-bezier(.3,.9,.3,1),opacity .25s;max-width:calc(100vw - 24px)}body.ctl #ctl{translate:-50% 0;opacity:1}
+#ctl .who{background:var(--panel);border-radius:26px;padding:11px 18px 12px;min-width:216px}#ctl h3{margin:0;font:800 25px/1 var(--h);display:flex;gap:9px;align-items:center}#ctl h3::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--c)}#ctl .hp{height:9px;border-radius:5px;background:#ffffff1f;margin:8px 0 6px;overflow:hidden}#ctl .hp i{display:block;height:100%;background:var(--c);border-radius:5px;transition:width .2s}#ctl .who p{margin:0;font-size:15px;color:var(--dim);line-height:1.25;max-width:260px}
+#ctl .guns{display:flex;gap:6px;background:var(--panel);border-radius:26px;padding:8px}#ctl .guns button{min-width:118px;min-height:62px;border-radius:19px;background:var(--soft);--fill:var(--team);text-align:left;padding:8px 13px 11px;overflow:hidden}#ctl .guns kbd{position:absolute;right:10px;top:9px;font:700 14px/1 var(--h);color:var(--dim)}#ctl .guns .on kbd{color:var(--bone)}#ctl .guns b{display:block;font:700 18px/1.05 var(--h);padding-right:16px}#ctl .guns small{font-size:14px;color:var(--dim)}#ctl .guns .on small{color:#ffffffc9}#ctl .guns button>i{position:absolute;left:0;bottom:0;height:4px;background:var(--bone);opacity:.75}
+#ctl .tip{grid-column:1/-1;justify-self:center;margin:0;font-size:15px;color:#d8d1c1;text-shadow:0 1px 4px #000c}#ctl .tip b{font:700 15px/1 var(--h);background:#1b1813c9;border-radius:7px;padding:3px 7px;margin:0 3px 0 11px}
+#xh{position:fixed;left:50%;top:50%;width:0;height:0;display:none;pointer-events:none!important;--x:var(--bone)}body.ctl #xh{display:block}#xh.foe{--x:#ff6a4a}#xh.pal{--x:#8fd08a}#xh.off>i{opacity:0}#xh>i{position:absolute;background:var(--x);box-shadow:0 0 2px #000c}#xh>i:nth-child(1){left:-1px;top:calc(-9px - var(--s,8px));width:2px;height:9px}#xh>i:nth-child(2){left:-1px;top:var(--s,8px);width:2px;height:9px}#xh>i:nth-child(3){top:-1px;left:calc(-9px - var(--s,8px));height:2px;width:9px}#xh>i:nth-child(4){top:-1px;left:var(--s,8px);height:2px;width:9px}#xh>i:nth-child(5){left:-1.500px;top:-1.500px;width:3px;height:3px;border-radius:50%}
+#xh span{position:absolute;top:46px;left:0;transform:translateX(-50%);white-space:nowrap;font:600 18px/1 var(--h);text-shadow:0 1px 5px #000}#xh svg{position:absolute;left:-19px;top:-19px;width:38px;height:38px;opacity:0;stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 2px #000)}#xh.hit svg{animation:hit .26s}#xh.kill svg{stroke:#ff6a4a;animation:hit .6s}@keyframes hit{0%{opacity:1;transform:scale(1.3)}60%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+#hurt{position:fixed;left:50%;top:50%;width:340px;height:340px;margin:-170px;display:none;opacity:0;pointer-events:none!important;rotate:var(--a);background:radial-gradient(closest-side,#0000 82%,#e2401fcc 86%,#e2401f00 100%);-webkit-mask:conic-gradient(from -26deg,#000 52deg,#0000 0);mask:conic-gradient(from -26deg,#000 52deg,#0000 0)}body.ctl #hurt{display:block}#hurt.on{animation:hurt .9s}@keyframes hurt{0%{opacity:var(--k)}100%{opacity:0}}
+#scope{position:fixed;inset:0;display:none;pointer-events:none!important;background:radial-gradient(circle at 50% 50%,#0000 0 38vh,#000 38.6vh)}#scope::before,#scope::after{content:'';position:absolute;background:#000c}#scope::before{left:calc(50% - .75px);width:1.5px;top:12vh;bottom:12vh}#scope::after{top:calc(50% - .75px);height:1.5px;left:calc(50% - 38vh);width:76vh}body.scope #scope{display:block}
+body.ctl #tag,body.ctl #bar,body.ctl #fps{visibility:hidden}body.ctl{cursor:none}
+/* the end of a game */
+#end{position:fixed;inset:0;display:none;place-content:center;justify-items:center;text-align:center;background:radial-gradient(70% 70% at 50% 45%,#12100cde,#12100c8a);padding:20px;z-index:3}body.over #end{display:grid;animation:fadein .8s}body.over #deck,body.over #goal{opacity:0;pointer-events:none!important}@keyframes fadein{from{opacity:0}}#end h2{font:800 clamp(64px,11vw,132px)/.86 var(--h);margin:0;color:var(--c)}#end>p{font:600 24px/1.3 var(--h);margin:12px 0 22px}#end dl{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 34px;margin:0 0 30px}#end dt{font-size:15px;color:var(--dim)}#end dd{margin:0;font:800 38px/1 var(--h)}#end nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#end nav button,.go{padding:0 28px;min-height:58px;border-radius:29px;font:700 28px/1 var(--h);background:var(--soft)}#end nav button:hover,.go:hover{transform:scale(1.06)}#end nav button:first-child,.go{background:var(--bone);color:#1b1813;--fill:var(--mud)}#end nav button:first-child:hover,.go:hover{color:var(--bone)}
 /* the bubble */
 #bub{position:fixed;left:0;top:0;z-index:4;width:max-content;max-width:330px;background:var(--bone);color:#221d15;border-radius:20px;padding:12px 16px;pointer-events:none!important;transform-origin:var(--ox,50%) 100%;scale:.4;opacity:0;transition:scale .3s var(--spring),opacity .12s,left .22s cubic-bezier(.2,1.2,.4,1),top .22s cubic-bezier(.2,1.2,.4,1)}
 #bub.on{scale:1;opacity:1}#bub.under{transform-origin:var(--ox,50%) 0}
@@ -71,16 +101,16 @@ body.cine #dock{translate:-50% 130%;opacity:0}
 #bub .big{display:block;width:290px;max-width:100%;height:150px;object-fit:contain;margin:-6px auto 2px;filter:drop-shadow(0 8px 7px #0006)}
 #bub dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:8px 0 0;font-size:15px;line-height:1.3}#bub dt{font-weight:600}#bub dd{margin:0}
 /* bubble tied to a unit in the world */
-#tag{position:fixed;left:0;top:0;width:250px;background:var(--panel);border-radius:20px;padding:11px 15px 12px;will-change:transform}
+#tag{position:fixed;left:0;top:0;width:300px;background:var(--panel);border-radius:20px;padding:11px 15px 12px;will-change:transform}
 #tag::after{content:'';position:absolute;left:50%;bottom:-6px;width:16px;height:16px;margin-left:-8px;background:#1b1813;rotate:45deg;border-radius:3px;z-index:-1}
 #tag h3{margin:0;font:800 22px/1.1 var(--h);display:flex;gap:8px;align-items:center}#tag h3::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--c)}
 #tag p{margin:1px 0 0;color:var(--dim);font-size:15px}#tag .hp{height:7px;border-radius:4px;background:#ffffff1f;margin:9px 0 0;overflow:hidden}#tag .hp i{display:block;height:100%;border-radius:4px;background:var(--c);transition:width .3s}
-#tag nav{display:flex;gap:6px;margin-top:10px}#tag nav button{flex:1;min-height:36px;border-radius:18px;background:var(--soft);font:700 18px/1 var(--h)}#tag nav button:hover{transform:scale(1.05)}#tag nav kbd{font:700 14px/1 var(--h);background:#0003;border-radius:6px;padding:3px 7px;margin-left:8px}#tag nav .on{color:#1b1813;--fill:var(--bone)}#tag.lite nav{display:none}#tag.lite{pointer-events:none!important}
-#msg{position:absolute;left:50%;top:18px;translate:-50% 0;background:var(--bone);color:#221d15;border-radius:24px;padding:10px 20px;font:700 20px/1.15 var(--h);pointer-events:none!important;scale:.5;opacity:0;transition:scale .3s var(--spring),opacity .15s;text-align:center;max-width:calc(100vw - 32px)}#msg.on{scale:1;opacity:1}
+#tag nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#tag nav button{white-space:nowrap;padding:0 9px}#tag nav button{flex:1;min-height:36px;border-radius:18px;background:var(--soft);font:700 18px/1 var(--h)}#tag nav button:hover{transform:scale(1.05)}#tag nav kbd{font:700 14px/1 var(--h);background:#0003;border-radius:6px;padding:3px 7px;margin-left:8px}#tag nav .on{color:#1b1813;--fill:var(--bone)}#tag.lite nav{display:none}#tag.lite{pointer-events:none!important}
+body.game #msg{top:84px}#msg{position:absolute;left:50%;top:18px;translate:-50% 0;background:var(--bone);color:#221d15;border-radius:24px;padding:10px 20px;font:700 20px/1.15 var(--h);pointer-events:none!important;scale:.5;opacity:0;transition:scale .3s var(--spring),opacity .15s;text-align:center;max-width:calc(100vw - 32px)}#msg.on{scale:1;opacity:1}
 #feed{position:absolute;right:18px;top:78px;display:grid;gap:4px;justify-items:end;pointer-events:none!important;font:600 17px/1.2 var(--h)}
 #feed div{background:var(--panel);border-radius:16px;padding:5px 13px;animation:pop .35s var(--spring),out .5s 5.4s forwards}#feed div span{filter:brightness(1.5)}@keyframes out{to{opacity:0;translate:20px 0}}
 #fps{position:absolute;left:18px;bottom:18px;background:var(--panel);border-radius:16px;padding:5px 13px;font:600 16px/1.2 var(--b);pointer-events:none!important}
-@media(max-width:820px){#feed{display:none}#dock{left:12px;right:12px;translate:none;width:auto}body.cine #dock{translate:0 130%}#fps{bottom:auto;top:66px}#tally small{display:none}#bar{gap:4px}#count span{display:none}}
+@media(max-width:820px){#feed{display:none}#deck{left:12px;right:12px;translate:none;width:auto}body.cine #deck,body.ctl #deck{translate:0 130%}#cash{min-width:104px;padding:10px 12px}#cash b{font-size:28px}#fps{bottom:auto;top:66px}#tally small{display:none}#bar{gap:4px}#count span{display:none}}
 </style>
 <div id="hud">
   <canvas id="over" aria-hidden="true"></canvas>
@@ -92,18 +122,25 @@ body.cine #dock{translate:-50% 130%;opacity:0}
     <button class="liq" id="bCine" aria-label="Film camera" data-tip="Film camera: finds the action by itself" data-key="C"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="13" height="11" rx="2.5"/><path d="M15 11l7-4v11l-7-4"/></svg></button>
     <button class="liq" id="bTime" aria-label="Light and weather" data-tip="Light and weather" data-key="T"></button>
     <button class="liq" id="bAgain" aria-label="Restart battle" data-tip="Start this battle again with the same units"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+    <button class="liq" id="bDeck" aria-label="Show the units" data-tip="Show units" data-key="B"><svg viewBox="0 0 24 24"><path d="M3 15h18v5H3zM6 11V8M12 11V4M18 11V8M9.500 6.500L12 4l2.500 2.500"/></svg><b></b></button>
     <button class="liq" id="bMenu" aria-label="Menu" data-tip="Menu" data-key="Esc"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
   <div id="fps" hidden></div>
   <div id="msg" role="status"></div>
   <div id="feed"></div>
   <div id="tag" hidden></div>
+  <div id="goal"></div>
+  <div id="ann" role="status"></div>
+  <div id="ctl"></div><div id="hurt"></div><div id="scope"></div>
+  <div id="xh"><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 38 38"><path d="M7 7l8 8M31 7l-8 8M7 31l8-8M31 31l-8-8"/></svg><span></span></div>
+  <div id="deck"><div id="cash" role="status" aria-label="Money"><b>$0</b><p><b></b> per second</p><p id="room"></p></div>
   <div id="dock">
     <div id="row"><div id="teams" role="radiogroup" aria-label="Team colour"></div><div id="cats"></div>
-      <div id="count"><span>Per click</span><button data-n="1" class="liq on">1</button><button class="liq" data-n="4">4</button><button class="liq" data-n="8">8</button></div></div>
+      <div id="count"><span>Per click</span><button data-n="1" class="liq on">1</button><button class="liq" data-n="4">4</button><button class="liq" data-n="8">8</button></div><button class="liq" id="bHide" aria-label="Hide this panel" data-tip="Hide" data-key="B"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></button></div>
     <div id="cards"></div>
-  </div>
+  </div></div>
 </div>
+<div id="end" role="dialog" aria-label="Result"><h2></h2><p></p><dl></dl><nav><button class="liq" data-a="again">Play again</button><button class="liq" data-a="watch">Keep watching</button><button class="liq" data-a="menu">Menu</button></nav></div>
 <div id="bub"></div>
 
 <style>
@@ -120,12 +157,14 @@ body.menu #menu{display:block}
 .page h2{font:800 58px/.95 var(--h);margin:0 0 20px}.page{max-width:760px}
 .back{align-self:flex-start;margin:22px 0 0 -4px;padding:0 24px;border-radius:24px;min-height:46px;font:700 22px/1 var(--h);background:var(--soft)}.back:hover{transform:scale(1.07)}
 .opt{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;padding:4px 0;font-size:17px}
-.seg{display:flex;flex-wrap:wrap;background:var(--soft);border-radius:21px;padding:3px}.seg button{min-height:36px;padding:0 15px;border-radius:18px;font:700 18px/1 var(--h);color:var(--dim)}.seg button:hover{color:var(--bone);transform:scale(1.06)}.seg button.on{color:#1b1813;--fill:var(--bone)}
+.seg{display:flex;flex-wrap:wrap;background:var(--soft);border-radius:21px;padding:3px}.seg button{min-height:36px;padding:0 15px;border-radius:18px;font:700 18px/1 var(--h);color:var(--dim)}#sVd button{padding:0 10.5px}.seg button:hover{color:var(--bone);transform:scale(1.06)}.seg button.on{color:#1b1813;--fill:var(--bone)}
 input[type=range]{appearance:none;-webkit-appearance:none;width:240px;height:38px;background:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--mud) var(--v,50%),var(--soft) 0)}input[type=range]::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--mud) var(--v,50%),var(--soft) 0)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-6px;border-radius:50%;background:var(--bone);transition:transform .25s var(--spring)}input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.25)}input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--bone)}
 .sub{border-top:1px solid #ffffff1a;margin-top:10px;padding-top:10px}
 #keys{display:grid;grid-template-columns:auto 1fr;gap:9px 22px;margin:0;align-items:center;font-size:17px}#keys dt{display:flex;gap:4px}#keys kbd{font:700 18px/1 var(--h);background:var(--soft);border-radius:9px;padding:7px 11px;box-shadow:inset 0 -2px #0006}#keys dd{margin:0}
+.modes{display:grid;gap:6px;margin:0 0 18px -18px}.modes button{text-align:left;border-radius:26px;padding:11px 26px 13px 18px;transform-origin:0 50%}.modes button:hover{transform:scale(1.03)}.modes b{display:block;font:700 34px/1.05 var(--h)}.modes span{font-size:17px;color:var(--dim);line-height:1.35;display:block;max-width:560px}.modes .on span,.modes button:hover span{color:var(--bone)}
+.dots{display:flex;gap:9px}.dots button{width:34px;height:34px;min-height:34px;border-radius:50%;background:var(--c)}.dots button:hover{transform:scale(1.15)}.dots button.on{box-shadow:0 0 0 3px #12100c,0 0 0 5.5px var(--bone)}#mOpt{min-height:142px}.row{display:flex;gap:10px;align-items:center}.row .back{margin:0;min-height:58px;border-radius:29px;font-size:26px}
 #cred ul{max-height:50vh;overflow:auto;padding-left:18px;margin:0;font-size:15px;color:var(--dim)}#cred a{color:var(--bone)}#cred li{margin:4px 0}
 #load{position:fixed;inset:0;background:var(--earth);display:grid;place-content:center;justify-items:center;gap:20px;transition:opacity .8s;z-index:5;padding:20px}
 .warn{max-width:440px;margin:22px 0 0;font-size:17px;line-height:1.4;color:#ffc59a}#load .warn{max-width:520px;margin:6px 0 0;color:#ffc59a;font-size:18px}.warn[hidden]{display:none}#easy{font:700 22px/1 var(--h);color:inherit;background:#ffffff14;border:0;border-radius:12px;padding:14px 22px;cursor:pointer}#easy:hover{background:#ffffff26}#load.off{opacity:0;pointer-events:none}#load .mark{width:min(720px,86vw);margin:0}#load p{margin:0;font-size:17px;color:var(--dim);min-height:24px;text-align:center}
@@ -147,13 +186,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
     <p class="warn" id="soft" hidden></p>
     <p class="warn" id="froze" hidden>The last start did not finish, so this one uses the lightest graphics. You can raise them in Settings.</p>
   </section>
+  <section id="pMode" class="page" hidden><h2>New game</h2>
+    <div class="modes" id="mList" role="radiogroup" aria-label="Game mode">
+      <button class="liq" role="radio" data-m="conquest"><b>Conquest</b><span>Buy units, take flags and earn money with them. Whoever holds all six flags wins.</span></button>
+      <button class="liq" role="radio" data-m="last"><b>Last Stand</b><span>Protect your headquarters against wave after wave. Spend what you earn on units, strikes and upgrades.</span></button>
+      <button class="liq" role="radio" data-m="sandbox"><b>Sandbox</b><span>No money and no rules. Place any unit for any team and watch.</span></button></div>
+    <div id="mOpt"><div class="opt"><span>Difficulty</span><div class="seg" id="mLv"></div></div><div class="opt" id="mFoeRow"><span>Enemy armies</span><div class="seg" id="mFoe"><button class="liq" data-k="1">1</button><button class="liq" data-k="2">2</button><button class="liq" data-k="3">3</button></div></div><div class="opt"><span>Your colour</span><div class="dots" id="mCol"></div></div></div>
+    <div class="row"><button class="liq go" id="gGo">Start</button><button class="liq back">Back</button></div></section>
   <section id="pSet" class="page" hidden><h2>Settings</h2>
     <div class="opt"><span>Graphics</span><div class="seg" id="sQ"></div></div>
+    <div class="opt"><span>View distance</span><div class="seg" id="sVd"></div></div>
     <div id="sO"></div>
     <div class="opt sub"><span>Show frames per second</span><div class="seg" id="sFps"><button class="liq" data-k="0">Off</button><button class="liq" data-k="1">On</button></div></div>
     <div class="opt sub"><span>Health bars when hit</span><div class="seg" id="sHp"><button class="liq" data-k="0">Off</button><button class="liq" data-k="1">On</button></div></div>
     <div class="opt sub"><span>Aircraft markers</span><div class="seg" id="sMk"><button class="liq" data-k="0">Off</button><button class="liq" data-k="1">On</button></div></div>
     <div class="opt"><label for="sB">Motion blur</label><input id="sB" type="range" min="0" max="1" step=".05"></div>
+    <div class="opt"><label for="sM">Mouse speed when controlling a unit</label><input id="sM" type="range" min=".3" max="2" step=".05"></div>
     <div class="opt"><label for="sV">Sound</label><input id="sV" type="range" min="0" max="1" step=".02"></div>
     <div class="opt"><span>Light and weather</span><div class="seg" id="sT"></div></div>
     <button class="liq back">Back</button></section>
@@ -169,6 +217,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
       <dt><kbd>Click</kbd></dt><dd>Place the chosen unit. Drag before letting go to turn it</dd>
       <dt><kbd>P</kbd></dt><dd>Pause</dd>
       <dt><kbd>F</kbd></dt><dd>Follow the unit you clicked. F again or WASD lets go</dd>
+      <dt><kbd>V</kbd></dt><dd>Take control of the unit you clicked, or the nearest one. V again lets go, <kbd>Tab</kbd> hops to the next</dd>
+      <dt><kbd>Right click</kbd></dt><dd>With a unit chosen: send its squad, or a ship, there</dd>
+      <dt><kbd>B</kbd></dt><dd>Hide the unit panel, or bring it back</dd>
+      <dt><kbd>Right drag</kbd></dt><dd>In the film camera: turn it yourself, the film goes on. The wheel zooms</dd>
       <dt><kbd>X</kbd></dt><dd>Slow motion</dd>
       <dt><kbd>C</kbd></dt><dd>Film camera on and off. In it, <kbd>←</kbd><kbd>→</kbd> go to another place, <kbd>↑</kbd><kbd>↓</kbd> change the angle, WASD exits</dd>
       <dt><kbd>H</kbd></dt><dd>Hide everything on screen</dd>
