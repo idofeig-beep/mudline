@@ -20,7 +20,7 @@ export const CITY = {
   surface(map, x, z, h) { if (h < .15) return 'mud'; if (map.mask(4, x, z) > .3) return 'brick'; if (map.mask(2, x, z) > .4 || map.mask(5, x, z) > .5) return 'concrete'; return map.mask(0, x, z) > .45 ? 'grass' : 'dust'; },
   far: (map, x, z, h) => map.mask(2, x, z) > .4 ? [.05, .05, .05] : map.mask(5, x, z) > .5 ? [.16, .155, .145] : map.mask(0, x, z) > .5 ? [.085, .09, .035] : [.15, .135, .115],
   ground: {
-    pud: 'mix(.78,1.,WET)', grain: '.80+.10*nh_.b*(1.-smoothstep(30.,90.,vLodD))+.17*texture2D(nTex,mat2(.8,.6,-.6,.8)*vW.xz*.137).b+.19*texture2D(nTex,mat2(.6,.8,-.8,.6)*vW.xz*.057).g', even: 'smoothstep(9.,34.,vLodD)', spec: .55, rock: .40, under: 'col*vec3(.50,.55,.44)', pars: 'float cRd,cPav,cCob,cGr,cRub,cDust,cHard;',
+    pud: 'mix(.78,1.,WET)*(1.-.78*cPav*WET)', grain: '.80+.10*nh_.b*(1.-smoothstep(30.,90.,vLodD))+.17*texture2D(nTex,mat2(.8,.6,-.6,.8)*vW.xz*.137).b+.19*texture2D(nTex,mat2(.6,.8,-.8,.6)*vW.xz*.057).g', even: 'smoothstep(9.,34.,vLodD)', spec: .55, rock: .40, under: 'col*vec3(.50,.55,.44)', pars: 'float cRd,cPav,cCob,cGr,cRub,cDust,cHard;',
     weights: /* glsl */`
       cRd=(ma.g-.5)*12.7; float aw=clamp(fwidth(cRd),.03,.8), dry=step(.05,y); cGr=smoothstep(.34,.62,ma.r+nn*.5+nf*.26); cRub=dry*smoothstep(.16,.5,mb.g*1.1+nn*.22+nf*.16); cCob=smoothstep(.35,.65,mb.r); cPav=smoothstep(.42,.58,mb.b+nf*.05); float rdK=smoothstep(-aw,aw,cRd)*step(.03,ma.b+cCob*.0);
       float edge=1.-smoothstep(.1,2.2,cRd+nn*2.6); cDust=clamp(smoothstep(.56,.86,n1.g*.52+n4.r*.40+n3.g*.2+nf*.22)*.8+edge*rdK*(.25+.5*n4.g),0.,1.);
