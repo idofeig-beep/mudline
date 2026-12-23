@@ -108,16 +108,16 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
 
   /* ---- hovering and selecting units: a bubble rides above them ---- */
   const tag = $('tag'); let tagU = null;
-  function select(u) { sel = u || null; hov = null; if (!sel) cam.follow(null); else { setCine(false); tick(2); } showTag(); }
+  function select(u) { sel = u || null; hov = null; if (!sel) cam.follow(null); else { setCine(false); tick(2); if (cam.following && cam.following !== sel) cam.follow(sel); /* the camera goes along to the newly clicked unit */ } showTag(); }
   function showTag() {
     const u = sel || hov; if (u !== tagU || tag.classList.contains('lite') !== !sel) { tagU = u; tag.hidden = !u; if (!u) return; tag.classList.toggle('lite', !sel); tag.style.setProperty('--c', T[u.team].color);
-      tag.innerHTML = `<h3>${esc((u.def || D[u.id]).name)}</h3><p></p><div class="hp"><i></i></div><nav><button class="liq" data-a="f">Follow</button><button class="liq" data-a="r">Remove</button></nav>`;
+      tag.innerHTML = `<h3>${esc((u.def || D[u.id]).name)}</h3><p></p><div class="hp"><i></i></div><nav><button class="liq" data-a="f"><span>Follow</span><kbd>F</kbd></button><button class="liq" data-a="r">Remove</button></nav>`;
       tag.animate([{ scale: .5, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,1.7,.4,1)' }); tagText(); }
   }
   function tagText() { const u = tagU; if (!u) return; tag.querySelector('p').textContent = u.alive ? u.status + (u.kills ? `, ${u.kills} ${u.kills === 1 ? 'kill' : 'kills'}` : '') : 'Out of action'; tag.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; }
-  function tagMove() { const u = tagU; if (!u) return; v3.copy(u.pos); v3.y += (u.def || D[u.id]).cat === 'infantry' ? 2.4 : Math.min(9, (D[u.id]?.radius || 3) * .9 + 1.5); v3.project(R.camera); const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.2; tag.style.visibility = off ? 'hidden' : '';
+  function tagMove() { const u = tagU; if (!u) return; const on = cam.following === u, fb = tag.querySelector('[data-a=f]'); if (fb.classList.contains('on') !== on) fb.classList.toggle('on', on); v3.copy(u.pos); v3.y += (u.def || D[u.id]).cat === 'infantry' ? 2.4 : Math.min(9, (D[u.id]?.radius || 3) * .9 + 1.5); v3.project(R.camera); const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.2; tag.style.visibility = off ? 'hidden' : '';
     const h = tag.offsetHeight; tag.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 258, (v3.x + 1) / 2 * innerWidth - 125)).toFixed(1)}px,${Math.max(72, (1 - v3.y) / 2 * innerHeight - h - 14).toFixed(1)}px)`; }
-  tag.onclick = e => { const a = e.target.closest('button')?.dataset.a, u = sel; if (!a || !u) return; tick(2); if (a === 'f') { const on = e.target.closest('button').classList.toggle('on'); cam.follow(on ? u : null); } else { select(null); const i = log.findIndex(r => r.u === u); if (i >= 0) { const g = log[i].group; g.splice(g.indexOf(log[i]), 1); log.splice(i, 1); } war.remove(u); } };
+  tag.onclick = e => { const a = e.target.closest('button')?.dataset.a, u = sel; if (!a || !u) return; tick(2); if (a === 'f') { cam.follow(cam.following === u ? null : u); tagMove(); e.target.closest('button').blur(); } else { select(null); const i = log.findIndex(r => r.u === u); if (i >= 0) { const g = log[i].group; g.splice(g.indexOf(log[i]), 1); log.splice(i, 1); } war.remove(u); } };
 
   /* ---- time, light, film camera ---- */
   const LI = { golden: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v2M4.5 8l1.4 1.4M19.500 8l-1.400 1.400"/>', day: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', storm: '<path d="M7 15a4 4 0 1 1 .8-7.900A5 5 0 0 1 17.500 8.500 3.300 3.300 0 0 1 17 15M12 12l-2 4h3l-2 4"/>', night: '<path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/>' };
@@ -183,7 +183,7 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
     if (inMenu) return; if (k === 'Space') { e.preventDefault(); if (document.activeElement !== cv) cv.focus({ preventScroll: true }); return; } // Space only flies up
     if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') { e.preventDefault(); return undo(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') $('bSlow').click(); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
+    if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') { if (!sel && hov) select(hov); if (sel) tag.querySelector('[data-a=f]').click(); } else if (k === 'KeyX') $('bSlow').click(); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
     else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && e.shiftKey) goTeam(TEAMS[+k[5] - 1].id); else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1]) setTeam(TEAMS[+k[5] - 1].id); else if ((k === 'Delete' || k === 'Backspace') && sel) tag.querySelector('[data-a=r]').click();
     if (cine && /^Key[WASDQE]$/.test(k)) setCine(false);
   });
