@@ -48,6 +48,7 @@ export function createPlay(o) {
     return true;
   }
   /** a click on a flag's sign: the army goes there first */
+  const flagAt = (x, y) => { const m = spots.find(m => Math.hypot(m.x - x, m.y - y) < 27); return m ? { x: m.f.x, y: m.f.y, z: m.f.z } : null; };
   function clickFlag(x, y) { const m = spots.find(m => Math.hypot(m.x - x, m.y - y) < 27); if (!m) return false; tick(2); const M = war.minds[G.team]; if (G.focus === m.f.id) { G.focus = null; say('Your army chooses its own goals again'); } else { G.focus = m.f.id; G.hold = m.f.owner === G.team; say(`Your whole army ${G.hold ? 'holds' : 'goes for'} ${m.f.name}`); if (M) for (const s of M.squads) if (!s.force) M.wake(s); } return true; }
   $('goal').onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; if (b.id === 'bWave') return early(); const f = F()[+b.dataset.i]; tick(2); cam.flyTo(f.x, f.z, 75); };
   function early() { if (G?.kind === 'last' && !G.wave.on && !G.over) { tick(2); G.startWave(true); } }
@@ -72,5 +73,5 @@ export function createPlay(o) {
     else { const h = G.hq, w = G.wave, p = clamp(h.hp / h.maxHp, 0, 1); if (strip !== 'l') { strip = 'l'; $('goal').innerHTML = '<div id="base"><div><span></span><small></small></div><u><i></i></u></div><button class="liq" id="bWave"></button>'; } const B_ = $('base'); B_.querySelector('span').textContent = w.on ? `Wave ${w.n}` : w.n ? `Wave ${w.n} is over` : 'Get ready'; B_.querySelector('small').textContent = `Headquarters ${Math.ceil(h.hp).toLocaleString('en-US')} / ${Math.round(h.maxHp).toLocaleString('en-US')}`; B_.querySelector('i').style.width = p * 100 + '%'; B_.classList.toggle('low', p < .35); const t = w.on ? `${w.left} left<small>attackers</small>` : `Wave ${w.n + 1} in ${Math.max(0, Math.ceil(w.next))} s<small>N: start now, +$${Math.round(Math.max(0, w.next) * 5)}</small>`; if ($('bWave').innerHTML !== t) $('bWave').innerHTML = t; if (p < .5 && warned < 1 || p < .25 && warned < 2) { warned++; ann(p < .25 ? 'The headquarters is about to fall' : 'The headquarters is half destroyed', '', '#ff8a4a'); } }
   }
   $('goal').addEventListener('pointerover', e => { const b = e.target.closest('.f'); if (b) tick(); });
-  return { begin, stop, menu, choice: () => [opt.kind, { level: opt.level, foes: opt.foes, team: opt.team }], cards, tip, buyUp, poor, useCall, draw, clickFlag, early, again, update, aimCall(h, a) { callAt = h ? { x: h.x, y: h.y, z: h.z, a } : null; }, get game() { return G; } };
+  return { begin, stop, menu, choice: () => [opt.kind, { level: opt.level, foes: opt.foes, team: opt.team }], cards, tip, buyUp, poor, useCall, draw, clickFlag, flagAt, early, again, update, aimCall(h, a) { callAt = h ? { x: h.x, y: h.y, z: h.z, a } : null; }, get game() { return G; } };
 }

@@ -81,7 +81,7 @@ export async function createTerrain({ R, map, world, onProgress }) {
       if(wR>.5&&slope>.32){ vec3 t=an.x>an.z?vec3(0.,dn.y,dn.x):vec3(dn.x,dn.y,0.); gNd=normalize(gNw+t*ns); } else gNd=normalize(gNw+vec3(dn.x,0.,-dn.y)*ns*(.75));
       diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNd,0.)).xyz);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO; reflectedLight.directDiffuse*=mix(1.,gAO,.35);')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO; reflectedLight.directDiffuse*=mix(1.,gAO,.35); reflectedLight.directSpecular*=1.-.93*wU[8].x; /* a storm sky has no sun to mirror */')
       .replace('#include <lights_pars_begin>', '#define SHADOW_NORMAL gNw\n#include <lights_pars_begin>');
   };
   const mesh = new THREE.Mesh(mk(), mat); mesh.name = 'terrain'; mesh.frustumCulled = false; mesh.renderOrder = 500; R.scene.add(mesh);
