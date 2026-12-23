@@ -41,6 +41,7 @@ body.clean #hud,body.menu #hud{opacity:0}body.clean #hud *,body.menu #hud *{poin
 #tally i{width:30px;height:30px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff1c 0);display:grid;place-items:center}#tally i::after{content:'';width:18px;height:18px;border-radius:50%;background:var(--c)}
 #tally small{font:500 14px/1 var(--b);color:var(--dim)}
 @keyframes pop{from{transform:scale(.5);opacity:0}}
+#film{position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);opacity:0;transition:.3s;pointer-events:none!important;background:#1b1813d9;border-radius:20px;padding:9px 18px;font-size:17px;color:#cfc8b8;white-space:nowrap}#film.on{opacity:1;transform:translate(-50%,0)}#film b{color:var(--bone);font-weight:700}#film i{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-left:6px;vertical-align:-1px}
 #over{position:fixed;inset:0;width:100%;height:100%;pointer-events:none!important;z-index:-1}
 /* top right */
 #bar{position:absolute;right:18px;top:16px;display:flex;gap:8px}
@@ -83,6 +84,7 @@ body.cine #dock{translate:-50% 130%;opacity:0}
 </style>
 <div id="hud">
   <canvas id="over" aria-hidden="true"></canvas>
+  <div id="film" role="status"></div>
   <div id="tally" role="group" aria-label="Teams. Click one to go there"></div>
   <div id="bar">
     <button class="liq" id="bPause" aria-label="Pause" data-tip="Pause" data-key="P"></button>
@@ -167,7 +169,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
       <dt><kbd>Click</kbd></dt><dd>Place the chosen unit. Drag before letting go to turn it</dd>
       <dt><kbd>P</kbd></dt><dd>Pause</dd>
       <dt><kbd>F</kbd></dt><dd>Slow motion</dd>
-      <dt><kbd>C</kbd></dt><dd>Film camera</dd>
+      <dt><kbd>C</kbd></dt><dd>Film camera on and off. In it, <kbd>←</kbd><kbd>→</kbd> go to another place, <kbd>↑</kbd><kbd>↓</kbd> change the angle, WASD exits</dd>
       <dt><kbd>H</kbd></dt><dd>Hide everything on screen</dd>
       <dt><kbd>Ctrl</kbd><kbd>Z</kbd></dt><dd>Take back the last placement</dd>
     </dl><button class="liq back">Back</button></section>
