@@ -13,7 +13,8 @@ function make(kind) {
   dummy = dummy || new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(9, 3)); const ghost = kind.startsWith('ghost'), mat = MD.material(kind === 'man' || kind === 'ghostM', ghost ? GHOST : {}), m = new T.SkinnedMesh(dummy, mat); if (ghost) mat.emissive = new T.Color();
   m.bindMode = T.DetachedBindMode; m.bindMatrix.copy(I4); m.bindMatrixInverse.copy(I4); m.skeleton = new Bones(SIZE[kind]); m.matrixAutoUpdate = false; MD.lodMesh(m); made[kind]++; const b = { kind, mesh: m, mat }; prime?.(m); return b;
 }
-export const getBody = kind => free[kind].pop() || make(kind);
-export const freeBody = b => { b.mesh.parent?.remove(b.mesh); b.mesh.shadowLod = undefined; b.mesh.frustumCulled = true; b.mesh.matrix.identity(); b.mesh.matrixWorldNeedsUpdate = true; free[b.kind].push(b); };
+// a body belongs to one unit at a time: handing it back twice would give the same one to two units, and one of them would not be seen
+export const getBody = kind => { const b = free[kind].pop() || make(kind); b.idle = false; return b; };
+export const freeBody = b => { if (b.idle) return; b.idle = true; b.mesh.parent?.remove(b.mesh); b.mesh.shadowLod = undefined; b.mesh.frustumCulled = true; b.mesh.matrix.identity(); b.mesh.matrixWorldNeedsUpdate = true; free[b.kind].push(b); };
 /** keeps `n` spare bodies; makes at most one per call */
-export function stock(kind, n) { if (free[kind].length >= n) return false; free[kind].unshift(make(kind)); return true; }
+export function stock(kind, n) { if (free[kind].length >= n) return false; const b = make(kind); b.idle = true; free[kind].unshift(b); return true; }
