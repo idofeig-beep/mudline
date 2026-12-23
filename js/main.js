@@ -9,6 +9,7 @@ import { createWar } from './war.js';
 import { createUI } from './ui.js';
 import { turn } from './work.js';
 import { createBeacons } from './beacon.js';
+import { createDayNight } from './daynight.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
 // Settings are kept twice: in the storage that all games of this site share (another one may fill it up or empty it) and in a cookie that belongs to this game alone
@@ -43,7 +44,7 @@ async function start() {
   R.resize(innerWidth, innerHeight);
   if (location.hash === '#perf') { const n = () => R.renderer.info.programs?.length, rr = R.render, ca = R.renderer.compileAsync.bind(R.renderer); R.render = d => { const a = performance.now(); rr(d); const m = performance.now() - a; if (m > 300) mark(`render call ${m | 0} ms, programs ${n()}`); }; R.renderer.compileAsync = (...a) => { const t = performance.now(), q = ca(...a); mark(`compileAsync submitted ${performance.now() - t | 0} ms, programs ${n()}`); return q.then(v => { mark('compileAsync finished ' + (performance.now() - t | 0)); return v; }); }; }
   const world = await createWorld({ R, onProgress: (p, t) => bar(p * .7, t === 'Ready' ? '' : t) });
-  const audio = createAudio({ R, world });
+  R.dn = createDayNight(R); const audio = createAudio({ R, world });
   const fx = createFx({ R, world, audio });
   const cam = createCam({ R, world, dom: canvas });
   world.link({ fx, audio, cam });
@@ -62,7 +63,7 @@ async function start() {
     audio.setTimeScale(time.scale); L();
     const late = cam.late; if (!late) cam.update(dt); L('cam');
     if (sdt > 0) war.update(sdt); if (late) cam.update(dt); cam.rig?.post(dt); L('war');
-    world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
+    R.dn.update(sdt); world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
     ui.update(dt); L('ui');
   };
   step.lap = lap;
@@ -71,7 +72,7 @@ async function start() {
   if (R.ready) await R.ready(); step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
   const room = +store.get('room', 0); if (!auto && !froze && !R.gpu.soft && room > 0) { R.room = room; R.resize(innerWidth, innerHeight); }
   if ((auto || !room) && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); if (!R.gpu.soft) store.set('room', R.room); if (!auto) R.setQuality(quality); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
-  if (!froze) ui.applyOwn(); else ui.optMarks(); bootDone(); bar(1, 'Ready');
+  if (!froze) ui.applyOwn(); else ui.optMarks(); await ui.cycle(); bootDone(); bar(1, 'Ready');
   if (froze && !R.gpu.soft) $('froze').hidden = false;
   $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
   addEventListener('resize', () => R.resize(innerWidth, innerHeight));

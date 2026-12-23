@@ -4,7 +4,7 @@ import { clamp } from './rigmath.js';
 
 // ------------------------------------------------------------------ perception of a single unit, called every ~0.4 s
 export function sense(war, u, dt) {
-  const T = war.minds[u.team], W = war.world, now = war.time, S = u.sees, sight = u.def.sight * (u.down ? .35 : 1), eye = u.eye(), sy = Math.sin(u.lookYaw ?? u.yaw), cy = Math.cos(u.lookYaw ?? u.yaw); let tests = 0; const maxT = u.def.kind === 'man' ? 7 : 10, blind = u._blind || (u._blind = new Map());
+  const T = war.minds[u.team], W = war.world, now = war.time, S = u.sees, sight = u.def.sight * (u.down ? .35 : 1) * (1 - (u.def.kind === 'air' ? .1 : .22) * (war.R?.nightK || 0)), eye = u.eye(), sy = Math.sin(u.lookYaw ?? u.yaw), cy = Math.cos(u.lookYaw ?? u.yaw); let tests = 0; const maxT = u.def.kind === 'man' ? 7 : 10, blind = u._blind || (u._blind = new Map());
   for (const [e, s] of S) if (!e.alive || e.inside || now - s.t > 3) S.delete(e);
   const L = u._cand || (u._cand = []); L.length = 0;
   for (const e of war.units) {

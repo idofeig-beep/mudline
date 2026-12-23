@@ -51,8 +51,8 @@ float sunShadow(vec3 wp,vec3 n){ // 1 = lit
   if(wU[4].w<.5) return 1.; float s=1.,acc=0.,w=1.,e; vec3 c,p; float nl=1.2+1.6*(1.-clamp(dot(n,SUN_DIR),0.,1.));
   if(wU[11].x<.5){ p=wp+n*wU[5].x*nl; c=(csmM[0]*vec4(p,1.)).xyz; e=csmEdge(c); if(e>0.&&c.z<1.){ CSM_PCF(0) acc=e*s; w=1.-e; if(w<=.002) return acc; } }
   if(wU[11].x<1.5){ p=wp+n*wU[5].y*nl; c=(csmM[1]*vec4(p,1.)).xyz; e=csmEdge(c); if(e>0.&&c.z<1.){ CSM_PCF(1) acc+=w*e*s; w*=1.-e; if(w<=.002) return acc; } }
-  p=wp+n*wU[5].w*nl; c=(csmM[3]*vec4(p,1.)).xyz; e=csmEdge(c); s=1.; if(e>0.&&c.z<1.){ if(wU[11].z<.5){ CSM_PCF1(3) } else { CSM_PCF1(2) } s=mix(1.,s,e); } return acc+w*s; }
-float sunShadowFast(vec3 wp){ if(wU[4].w<.5) return 1.; vec3 c; if(wU[11].x<1.5){ c=(csmM[1]*vec4(wp,1.)).xyz; if(csmEdge(c)>0.) return texture(csmMap[1],c); } c=(csmM[3]*vec4(wp,1.)).xyz; return csmEdge(c)>0.?(wU[11].z<.5?texture(csmMap[3],c):texture(csmMap[2],c)):1.; }
+  p=wp+n*wU[5].w*nl; c=wU[11].z<.5?(csmM[3]*vec4(p,1.)).xyz:(csmM[2]*vec4(p,1.)).xyz; e=csmEdge(c); s=1.; if(e>0.&&c.z<1.){ if(wU[11].z<.5){ CSM_PCF1(3) } else { CSM_PCF1(2) } s=mix(1.,s,e); } return acc+w*s; }
+float sunShadowFast(vec3 wp){ if(wU[4].w<.5) return 1.; vec3 c; if(wU[11].x<1.5){ c=(csmM[1]*vec4(wp,1.)).xyz; if(csmEdge(c)>0.) return texture(csmMap[1],c); } c=wU[11].z<.5?(csmM[3]*vec4(wp,1.)).xyz:(csmM[2]*vec4(wp,1.)).xyz; return csmEdge(c)>0.?(wU[11].z<.5?texture(csmMap[3],c):texture(csmMap[2],c)):1.; }
 `;
 { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; U.skyOcc.value[0] = t; }
 let done = false;

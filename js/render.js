@@ -47,12 +47,12 @@ export function createRender({ canvas, quality = 'high' }) {
     if (s.map) { s.map.setSize(n, n); if (i === 3) { s.back.setSize(n, n); R.staticShadowDirty = true; slice = -1; } return; } s.map = s.sh.map = shadowRT(n); U.csmMap.value[i] = s.map.depthTexture; if (i === 3) { s.back = shadowRT(n); s.slot = 0; U.csmMap.value[2] = s.back.depthTexture; R.staticShadowDirty = true; } });
   let slice = -1; const SLICES = 8, clear0 = renderer.clear.bind(renderer);
   const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _d = new THREE.Vector3(), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
-  function fitCascade(s) { // sphere-free, texel-snapped, so shadows never crawl when the camera moves
+  function fitCascade(s, hidden) { // sphere-free, texel-snapped, so shadows never crawl when the camera moves
     const h = CASC[s.i], n = s.map.width, tex = 2 * h / n; _d.set(W[0].x, W[0].y, W[0].z);
     if (s.i === 3) _v.set(0, 0, 0); else { camera.getWorldDirection(_v); const down = Math.max(0, -_v.y), H = Math.max(1, camera.position.y - Math.max(0, R.groundAt ? R.groundAt(camera.position.x, camera.position.z) : 0)); const reach = down > .05 ? Math.min(h * .72, Math.max(h * .3, H / Math.max(down, .15) * Math.sqrt(1 - down * down))) : h * .72; const l = Math.hypot(_v.x, _v.z) || 1; const gy = camera.position.y - H; _v.set(camera.position.x + _v.x / l * reach, gy, camera.position.z + _v.z / l * reach); }
     _r.set(_d.z, 0, -_d.x).normalize(); _u.crossVectors(_d, _r); const a = Math.round(_v.dot(_r) / tex) * tex, b = Math.round(_v.dot(_u) / tex) * tex, front = s.i === 3 ? 1430 : 30 / Math.max(.2, _d.y) + h * .9, far = s.i === 3 ? 2600 : front + h * 1.6 + 40, c = _v.dot(_d);
     const cx = _r.x * a + _u.x * b + _d.x * c, cy = _r.y * a + _u.y * b + _d.y * c, cz = _r.z * a + _u.z * b + _d.z * c; s.cam.left = -h; s.cam.right = h; s.cam.top = h; s.cam.bottom = -h; s.cam.near = 0; s.cam.far = far; s.cam.updateProjectionMatrix();
-    s.cam.matrixAutoUpdate = false; s.cam.matrixWorldAutoUpdate = false; s.cam.matrixWorld.makeBasis(_r, _u, _d).setPosition(cx + _d.x * front, cy + _d.y * front, cz + _d.z * front); s.cam.matrixWorldInverse.copy(s.cam.matrixWorld).invert(); _m.multiplyMatrices(s.cam.projectionMatrix, s.cam.matrixWorldInverse); s.fr.setFromProjectionMatrix(_m); U.csmM.value[s.i].multiplyMatrices(bias, _m); W[5].setComponent(s.i, tex);
+    s.cam.matrixAutoUpdate = false; s.cam.matrixWorldAutoUpdate = false; s.cam.matrixWorld.makeBasis(_r, _u, _d).setPosition(cx + _d.x * front, cy + _d.y * front, cz + _d.z * front); s.cam.matrixWorldInverse.copy(s.cam.matrixWorld).invert(); _m.multiplyMatrices(s.cam.projectionMatrix, s.cam.matrixWorldInverse); s.fr.setFromProjectionMatrix(_m); const mi = s.i === 3 && (hidden ? !s.slot : s.slot) ? 2 : s.i; U.csmM.value[mi].multiplyMatrices(bias, _m); if (s.i === 3 && s.fresh) U.csmM.value[5 - mi].copy(U.csmM.value[mi]); W[5].setComponent(s.i, tex);
     s.view.matrixWorld.copy(camera.matrixWorld); s.center = { x: _v.x, z: _v.z, h };
   }
   // three only allows shadow rendering while a render() is running, so a dummy scene starts it
@@ -60,11 +60,11 @@ export function createRender({ canvas, quality = 'high' }) {
   // units: no shadow into a cascade where it would be smaller than a few texels, or that is only used further away than its shadow reaches
   let casc = null; const skipShadow = o => { if (!(o.layers.mask & 1) || !casc || !o.geometry.boundingSphere) return false; const e = o.matrixWorld.elements, b = o.geometry.boundingSphere, r = b.radius * Math.hypot(e[0], e[1], e[2]), i = casc.i; if (r < W[5].getComponent(i) * 2.2) return true; if (!i) return false; const q = SH[i - 1].center; if (!q) return false; const y = Math.max(0, e[13] - camera.position.y + 8), rch = r + Math.min(60, (y + r) / Math.max(.15, W[0].y)); return Math.max(Math.abs(e[12] - q.x), Math.abs(e[14] - q.z)) + rch < q.h * .66; }; let frame = 0, staticWait = 0, high = false;
   function shadows() {
-    if (R.look.night && R.look.sun[2] < .05) { W[4].w = 0; return; } W[4].w = 1; const up_ = camera.position.y - (R.groundAt ? Math.max(0, R.groundAt(camera.position.x, camera.position.z)) : 0); high = up_ > (high ? 38 : 44); W[11].x = Math.max(R.q.casc, high ? 1 : 0); /* from high up the finest shadow map has nothing to show */ due.length = 0; frame++;
+    if (R.look.sun[2] < .02 && R.look.sun[0] < .02) { W[4].w = 0; return; } W[4].w = 1; const up_ = camera.position.y - (R.groundAt ? Math.max(0, R.groundAt(camera.position.x, camera.position.z)) : 0); high = up_ > (high ? 38 : 44); W[11].x = Math.max(R.q.casc, high ? 1 : 0); /* from high up the finest shadow map has nothing to show */ due.length = 0; frame++;
     const E = R.q.every, c0 = W[11].x; for (const s of SH) { if (s.i < 2 && s.i < c0) continue; if (s.i === 0 && frame % E[0] && !R.cut && !s.fresh) continue; if (s.i === 1 && (frame + 1) % E[1] && !R.cut && !s.fresh) continue;
       if (s.i === 3) { if (slice >= 0) { if (s.fresh) slice = -1; else { if (++slice < SLICES) { due.push(s); continue; } slice = -1; s.slot = 1 - s.slot; W[11].z = s.slot; staticWait = 40; continue; } } staticWait--; if (!R.staticShadowDirty && !s.fresh) continue; if (s.fresh || R.warming) { R.staticShadowDirty = false; const o = s.slot ? s.map : s.back; renderer.setRenderTarget(o); clear0(); } // the hidden one must exist as well, or nothing that reads it can be drawn
-         else { if (staticWait > 0) continue; R.staticShadowDirty = false; slice = 0; due.push(s); continue; } }
-      s.fresh = false; fitCascade(s); due.push(s); }
+         else { if (staticWait > 0) continue; R.staticShadowDirty = false; slice = 0; fitCascade(s, true); due.push(s); continue; } }
+      fitCascade(s); s.fresh = false; due.push(s); }
     R.onShadow?.(due); R.phase = 'shadow'; if (due.length) { renderer.setRenderTarget(AO1); renderer.render(kick, quadCam); }
   }
 
@@ -154,7 +154,7 @@ export function createRender({ canvas, quality = 'high' }) {
   R.setOption = (name, v) => { if (!NAMES.includes(name)) return; v = name === 'resolution' ? Math.min(1.5, Math.max(.5, +v || 1)) : Math.min(3, Math.max(0, Math.round(+v || 0))); if (R.options[name] === v) return; R.options[name] = v; R.scale = 1; calm = -2; const k = Object.keys(PRE).find(q => NAMES.every((n, i) => PRE[q][i] === R.options[n])); R.quality = k || 'custom'; apply(); };
   R.getOptions = () => ({ ...R.options });
   const sky = createSky(R); R.sky = sky; let pending = null;
-  R.setTime = k => { R.time = k; R.look = LOOKS[k]; return pending = sky.set(k).then(() => { SH[2].fresh = true; R.staticShadowDirty = true; R.cut = true; R.onTime?.(k, R.look); }); };
+  R.setTime = (k, still) => { if (!still && R.dn?.on && R.dn.jump(k)) return pending; R.nightK = LOOKS[k].night || 0; R.time = k; R.look = LOOKS[k]; return pending = sky.set(k).then(() => { SH[2].fresh = true; R.staticShadowDirty = true; R.cut = true; R.onTime?.(k, R.look); }); };
   R.ready = async () => { await pending; };
   { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); R.gpu = { name: n, soft: /swiftshader|llvmpipe|softpipe|basic render|software|warp/i.test(n) }; } // soft = no graphics card in use, the processor draws everything
   const lost = () => { if (renderer.getContext().isContextLost()) throw new Error('graphics card reset'); };
