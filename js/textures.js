@@ -1,8 +1,8 @@
 // Texture helpers: webp sheet -> texture array, images kept unpremultiplied, shared noise.
 import * as THREE from 'three';
-import { rng } from './map.js';
-const base = new URL('../assets/world/', import.meta.url).href;
-export const bitmap = async (f, o = {}) => createImageBitmap(await (await fetch(base + f)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...o });
+import { rng } from './rand.js';
+import { asset } from './maps.js';
+export const bitmap = async (f, o = {}) => createImageBitmap(await (await fetch(asset(f))).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...o });
 /** cuts a sheet of square tiles into a DataArrayTexture (row 0 of each tile = top = v 1) */
 export async function sheetArray(f, size, cols, count, srgb, R, aniso = 8) {
   const bmp = await bitmap(f), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(size * size * 4 * count);

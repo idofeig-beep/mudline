@@ -1,39 +1,30 @@
 // Heightfield + ground masks. All other modules (nav, terrain mesh, water, flora) read the ground from here.
 import { getBin } from './bin.js';
+import { MAP, asset } from './maps.js';
+import { rng, noise, fbm, smooth } from './rand.js';
+export { rng, noise, fbm, smooth };
 // Grid: 2048 x 2048 samples, 1 m apart, covering [-1024,1024). Baked at 2 m by tools/build/gen_map.py.
 export const HN = 2048, HO = -1024;
 const BN = 1024, BS = 2;
-
-export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const PT = new Uint8Array(512); { const r = rng(99); const a = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } for (let i = 0; i < 512; i++) PT[i] = a[i & 255]; }
-/** cheap value noise in [-1,1] */
-export function noise(x, z) {
-  const xi = Math.floor(x), zi = Math.floor(z), u = x - xi, v = z - zi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  const X = xi & 255, Z = zi & 255, h = (i, j) => PT[PT[i & 255] + (j & 255)] / 127.5 - 1;
-  const p = h(X, Z), q = h(X + 1, Z), r = h(X, Z + 1), s = h(X + 1, Z + 1);
-  return (p + (q - p) * a) * (1 - b) + (r + (s - r) * a) * b;
-}
-export const fbm = (x, z, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, z); x = x * 2.03 + 17.1; z = z * 2.03 - 9.3; a *= .5; } return s; };
-export const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 async function loadMask(url) { // rgb png -> Uint8 rgba
   const img = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   return g.getImageData(0, 0, img.width, img.height).data;
 }
-export async function loadMap(base) {
-  const [raw, info, ma, mb] = await Promise.all([getBin(base + 'height.bin'), fetch(base + 'map.json').then(r => r.json()), loadMask(base + 'mask_a.png'), loadMask(base + 'mask_b.png')]);
+export async function loadMap() {
+  const [raw, info, ma, mb] = await Promise.all([getBin(asset('height.bin')), fetch(asset('map.json')).then(r => r.json()), loadMask(asset('mask_a.png')), loadMask(asset('mask_b.png'))]);
   const b = new Uint8Array(raw), n = BN * BN, B = new Float32Array(n), q = new Uint16Array(n);
   for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) { const k = j * BN + i, d = b[k] | (b[k + n] << 8); q[k] = i ? q[k - 1] + d : j ? q[k - BN] + d : d; B[k] = q[k] / 65535 * 120 - 40; }
   // upsample 2 m -> 1 m with Catmull-Rom, then add small natural relief away from roads
   const H = new Float32Array(HN * HN), T = new Float32Array(HN * BN), C = (a, b, c, d) => (9 * (b + c) - a - d) / 16;
   for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) { const k = j * BN, a = B[k + Math.max(i - 1, 0)], c = B[k + Math.min(i + 1, BN - 1)], d = B[k + Math.min(i + 2, BN - 1)], o = j * HN + i * 2; T[o] = B[k + i]; T[o + 1] = C(a, B[k + i], c, d); }
   for (let j = 0; j < BN; j++) { const r0 = Math.max(j - 1, 0) * HN, r1 = j * HN, r2 = Math.min(j + 1, BN - 1) * HN, r3 = Math.min(j + 2, BN - 1) * HN, o = j * 2 * HN; for (let i = 0; i < HN; i++) { H[o + i] = T[r1 + i]; H[o + HN + i] = C(T[r0 + i], T[r1 + i], T[r2 + i], T[r3 + i]); } }
-  relief(H, B, ma, mb, info);
+  if (MAP.relief) MAP.relief(H, B, ma, mb, info); else relief(H, B, ma, mb, info); const qs = (MAP.quays || []).map(q => [q.x0 - HO, q.x1 - HO, q.z0 - HO, q.z1 - HO, q.y - .2]), Q = MAP.rough ?? 1;
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
-    const k = j * HN + i, h = H[k]; if (h < -6) continue; if (i > 1146 && i < 1215 && j > 1412 && j < 1547) { H[k] = 2.0; continue; } // quay: flat bed for the concrete slab
+    const k = j * HN + i, h = H[k]; if (h < -6) continue; let qy = null; for (const q of qs) if (i > q[0] && i < q[1] && j > q[2] && j < q[3]) { qy = q[4]; break; } if (qy !== null) { H[k] = qy; continue; } // quay: flat bed for the concrete slab
     const m = ((j >> 1) * BN + (i >> 1)) * 4, road = ma[m + 2] / 255;
-    const rough = Math.max(0, 1 - road * 1.3); if (rough > 0) H[k] = h + rough * (.17 * noise(i * .31, j * .31) + .09 * noise(i * .73 + 9, j * .73)) * (h < 0 ? .7 : 1);
+    const rough = Math.max(0, 1 - road * 1.3); if (rough > 0) H[k] = h + Q * rough * (.17 * noise(i * .31, j * .31) + .09 * noise(i * .73 + 9, j * .73)) * (h < 0 ? .7 : 1);
   }
   return new GroundMap(H, ma, mb, info);
 }

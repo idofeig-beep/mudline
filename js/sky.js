@@ -1,6 +1,7 @@
 // The four looks: sky photo, sun, haze, exposure and colour grade.
 import { getBin } from './bin.js';
 import * as THREE from 'three';
+import { MAP } from './maps.js';
 import { U, W, ATMO_PARS, atmoUniforms } from './atmo.js';
 const base = new URL('../assets/world/', import.meta.url).href;
 // sun: colour*intensity, az: compass angle the light comes from (x=sin,z=cos), env: strength of the sky light, haze per metre
@@ -10,6 +11,7 @@ export const LOOKS = {
   storm: { az: .5, sun: [.55, .6, .66], env: 1.5, sky: 1.5, haze: 1 / 1150, hazeH: 160, mist: 1 / 620, mistH: 8, exp: 1.5, near: [.38, .42, .455], away: [.34, .385, .425], wet: 1, wind: 1.6, rain: 1, grade: { lift: [.003, .006, .009], gain: [.97, 1, 1.03], sat: .90, con: 1.08 } },
   night: { az: -2.2, sun: [.52, .64, .86], env: .15, sky: .07, haze: 1 / 2600, hazeH: 240, mist: 1 / 260, mistH: 5, exp: 2.9, near: [.040, .052, .074], away: [.020, .028, .041], wet: .2, wind: .3, night: 1, grade: { lift: [.001, .003, .007], gain: [.92, .98, 1.1], sat: .82, con: 1.08 } },
 };
+for (const k in MAP.looks || {}) Object.assign(LOOKS[k], MAP.looks[k]);
 export function createSky(R) {
   const mat = new THREE.ShaderMaterial({ depthWrite: false, depthTest: true, side: THREE.BackSide, fog: false,
     uniforms: { ...atmoUniforms(), map: { value: null }, p: { value: new THREE.Vector4() }, night: { value: 0 }, map2: { value: null }, p2: { value: new THREE.Vector4() }, mx: { value: 0 }, orb: { value: new THREE.Vector4(0, 1, 0, 1) }, moon: { value: new THREE.Vector4(0, 1, 0, 0) } },

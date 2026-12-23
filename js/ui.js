@@ -1,4 +1,5 @@
 // Interface: menu pages, unit dock, hover bubbles, placing, selecting, time controls, saving and continuing a war.
+import { MAP, MAPS, MAPLIST } from './maps.js';
 import { UNITS, TEAMS } from './units-data.js';
 import { createOver } from './over.js';
 import { createControl } from './control.js';
@@ -166,7 +167,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const carried = u => u.inside || u.riding || u.aboard || u.guest || u.def.id === 'hq' || u.team === undefined;
   function save() {
     if (!started) return; const u = war.units.filter(u => u.alive && !carried(u)).map(u => [u.def?.id || u.id, u.team, +u.pos.x.toFixed(1), +u.pos.z.toFixed(1), +u.yaw.toFixed(2), +(u.hp / u.maxHp).toFixed(2), u.cargo ?? null]);
-    const c = R.camera.position, d = R.camera.getWorldDirection(v3); if (play.game?.over) return store.set('save', ''); store.set('save', JSON.stringify({ v: 1, g: play.game?.save() || null, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
+    const c = R.camera.position, d = R.camera.getWorldDirection(v3); if (play.game?.over) return store.set('save', ''); store.set('save', JSON.stringify({ v: 1, m: MAP.id, g: play.game?.save() || null, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
   }
   const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && (s.u.length || s.g) ? s : null; } catch { return null; } };
   async function load(s) {
@@ -178,15 +179,20 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
 
   /* ---- menu ---- */
   const pages = ['pMain', 'pMode', 'pSet', 'pKeys', 'pCred'], page = p => { for (const i of pages) $(i).hidden = i !== p; if (p === 'pMain') contMark(); };
-  function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${s?.g ? (s.g.kind === 'last' ? `Last Stand, wave ${(s.g.wave || 0) + 1}` : 'Conquest') : `${n} ${n === 1 ? 'unit' : 'units'}`}, ${ago(s.t)}`; }
+  function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${s?.g ? (s.g.kind === 'last' ? `Last Stand, wave ${(s.g.wave || 0) + 1}` : 'Conquest') : `${n} ${n === 1 ? 'unit' : 'units'}`} in ${(MAPS[s.m] || MAPS.swamp).name}, ${ago(s.t)}`; }
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
   let wasPaused = false;
   function menu(on) { cam.release?.(); if (on === B.contains('menu')) return; if (on) { ctl?.drop(); save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
   function begin() { audio.unlock(); audio.setVolume(+$('sV').value); started = true; wasPaused = false; slow = false; menu(false); }
-  $('gNew').onclick = () => { tick(2); page('pMode'); play.menu(); };
-  async function fresh(kind, opt) { B.remove('over'); const p = reset(); started = true; begin(); if (kind === 'sandbox') { cam.flyTo(...(world.start || [-436, 236, 118])); say('Pick a colour and a unit below'); return p; } await p; play.begin(kind, opt); }
-  $('gGo').onclick = () => { tick(2); fresh(...play.choice()); };
-  $('gCont').onclick = async () => { tick(2); if (started) return menu(false); const s = saved(); if (!s) return; begin(); say('Bringing your army back'); await load(s); };
+  // maps: another one is loaded by opening the page again; what was chosen waits in this tab until then
+  let mapOn = MAP.id; const mapMarks = () => { for (const b of $('mMap').children) { b.classList.toggle('on', b.dataset.k === mapOn); b.setAttribute('aria-checked', b.dataset.k === mapOn); } }, travel = (id, go) => { save(); started = false; if (go.kind) store.set('save', ''); store.set('map', id); try { sessionStorage.setItem('mudline.map', id); sessionStorage.setItem('mudline.go', JSON.stringify(go)); } catch {} location.href = location.pathname + '?m=' + Date.now().toString(36) + location.hash; };
+  $('mMap').innerHTML = MAPLIST.map(m => `<button role="radio" data-k="${m.id}" style="background-image:url(assets/maps/${m.id}.webp)" aria-label="${m.name}. ${m.text}"><b>${m.name}</b></button>`).join(''); $('mMap').onclick = e => { const b = e.target.closest('button'); if (b) { mapOn = b.dataset.k; tick(2); mapMarks(); } };
+  $('gNew').onclick = () => { tick(2); page('pMode'); mapOn = MAP.id; mapMarks(); play.menu(); };
+  async function fresh(kind, opt) { B.remove('over'); const p = reset(); started = true; begin(); if (kind === 'sandbox') { cam.flyTo(...(MAP.start || [-436, 236, 118])); say('Pick a colour and a unit below'); return p; } await p; play.begin(kind, opt); }
+  $('gGo').onclick = () => { tick(2); const [kind, o] = play.choice(); if (mapOn !== MAP.id) return travel(mapOn, { kind, o }); store.set('map', MAP.id); fresh(kind, o); };
+  /** the page was opened to play on another map: go straight into the battle */
+  function arrive() { let g = null; try { g = JSON.parse(sessionStorage.getItem('mudline.go') || 'null'); sessionStorage.removeItem('mudline.go'); } catch {} if (location.search) try { history.replaceState(null, '', location.pathname + location.hash); } catch {} if (!g) return; const wake = () => { audio.unlock(); removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); if (g.kind) fresh(g.kind, g.o || {}); else if (g.cont) $('gCont').onclick(); }
+  $('gCont').onclick = async () => { tick(2); if (started) return menu(false); const s = saved(); if (!s) return; if ((s.m || 'swamp') !== MAP.id) return travel(s.m || 'swamp', { cont: 1 }); begin(); say('Bringing your army back'); await load(s); };
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { tick(2); page(b.dataset.p); if (b.dataset.p === 'pCred') credits(); } else if (b.classList.contains('back')) { tick(2); page('pMain'); } });
   $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) tick(); });
   async function credits() { const ul = $('cred').firstElementChild; if (ul.children.length) return; try { for (const r of await (await fetch('credits.json')).json()) { const li = document.createElement('li'), a = document.createElement('a'); a.href = r.url; a.textContent = r.title; li.append(a, ` by ${r.author}, ${r.licence || r.license}${r.part ? ' (' + r.part + ')' : ''}`); ul.append(li); } } catch { ul.textContent = 'Credits could not be loaded.'; } }
@@ -253,7 +259,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });
   play = createPlay({ R, world, war, cam, audio, beacons, store, $, B, T, D, TEAMS, svg, esc, say, tick, feed, O, ctl, get team() { return team; }, get pick() { return pick; }, get cat() { return cat; }, setTeam(t) { setTeam(t); }, setCat(c) { cat = c; cards(); }, choose, cards, menu, fresh, select, get log() { return log; } });
   cam.leftLook = true; cards(); clock(); setLook(LOOKS.some(l => l[0] === store.get('look')) ? store.get('look') : 'golden'); page('pMain'); paused = true; clock(); optMarks();
-  return { cycle, optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
+  return { arrive, cycle, optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
     frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
     get ctl() { return ctl; }, get play() { return play; }, fresh, orderTo, orderAll,
     update(dt) { flush(1); ghostUpdate(); play.update(dt); if ((acc += dt) > .25) { acc = 0; readouts(); }

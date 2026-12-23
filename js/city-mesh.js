@@ -1,0 +1,33 @@
+// How a whole town is drawn: houses and street furniture as light far meshes, merged by quarter, which also throw all shadows; what is near the camera in full detail, built a little every frame and forgotten again; broken houses by fracture.js.
+import * as THREE from 'three';
+import { Build } from './kit.js';
+import { buildIntact } from './shell.js';
+import { describeCity, farCity } from './city-build.js';
+import { rng } from './rand.js';
+import { turn } from './work.js';
+const TEST = navigator.webdriver;
+/** groups: [{x, y, z, r, cell, far(B), near(B), keep()}]. cellSize: how much is merged. near: distance at which a group gets its details */
+async function lodSet({ R, kit, mS, root, groups, near: NEAR, free, tick }) {
+  const S = R.layers.shadow, cells = new Map(), done = a => { a.array = null; }; for (const g of groups) (cells.get(g.cell) || cells.set(g.cell, []).get(g.cell)).push(g); let n = 0, t0 = performance.now();
+  const add = (geo, shadow) => { const m = new THREE.Mesh(geo, mS); m.matrixAutoUpdate = false; if (shadow) { m.castShadow = true; m.layers.set(S[0]); m.layers.enable(S[1]); m.layers.enable(S[2]); m.layers.enable(S[3]); m.userData.noMirror = true; } else m.userData.mirror = 1; root.add(m); return m; };
+  for (const L of cells.values()) { const B = new Build(kit); for (const g of L) { g.i0 = B.i.length; g.far(B); g.i1 = B.i.length; g.n = null; g.off = false; g.on = true; g.dirty = false; n++; } const geo = B.geometry(), full = geo.index.array.slice(), g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) { g2.setAttribute(k, geo.attributes[k]); if (free) geo.attributes[k].onUpload(function () { this.array = null; }); } g2.setIndex(new THREE.BufferAttribute(full.slice(), 1)); g2.boundingSphere = geo.boundingSphere; g2.boundingBox = geo.boundingBox; const m = add(geo), sh = add(g2, true); for (const g of L) { g.m = m; g.sh = sh; g.full = full; } if (performance.now() - t0 > 60) { tick?.(n / groups.length); await turn(); t0 = performance.now(); } }
+  const range = (mesh, g, on) => { const I = mesh.geometry.index; if (on) I.array.set(g.full.subarray(g.i0, g.i1), g.i0); else I.array.fill(0, g.i0, g.i1); I.addUpdateRange(g.i0, g.i1 - g.i0); I.needsUpdate = true; }, far = (g, on) => { if (g.on === on) return; g.on = on; range(g.m, g, on); };
+  const drop = g => { root.remove(g.n); g.n.geometry.dispose(); g.n = null; g.dropped?.(); if (!g.off) far(g, true); }, make = g => { const B = new Build(kit); g.near(B); const m = add(B.geometry()); if (free) for (const k in m.geometry.attributes) m.geometry.attributes[k].onUpload(function () { this.array = null; }); if (g.n) { root.remove(g.n); g.n.geometry.dispose(); } g.n = m; g.dirty = false; m.visible = !g.off; if (!g.off) far(g, false); g.made?.(m); };
+  /** a house that is in pieces is drawn by somebody else */
+  const hide = (g, off) => { if (g.off === off) return; g.off = off; if (g.n) g.n.visible = !off; far(g, !off && !g.n); range(g.sh, g, !off); };
+  let lx = 1e9, lz = 1e9; const old = R.onFrame; R.onFrame = dt => { old?.(dt); const p = R.camera.position, v = NEAR * Math.min(1.6, R.view ?? 1), jump = Math.hypot(p.x - lx, p.z - lz) > 40; lx = p.x; lz = p.z; let best = null, bd = 1e9; const near = []; for (const g of groups) { if (g.off && !g.n) continue; const d = Math.hypot(Math.max(0, Math.hypot(g.x - p.x, g.z - p.z) - g.r), Math.max(0, p.y - g.y - 30)); if (g.n) { if (d > v * 1.35) { if (!g.keep?.()) drop(g); } else if (g.dirty && d < bd) { bd = d; best = g; } } else if (!g.off && d < v) { near.push([d, g]); if (d < bd) { bd = d; best = g; } } } if (jump && near.length) { near.sort((a, b) => a[0] - b[0]); const t = performance.now(); for (const [d, g] of near) { if (!TEST && d > 40 && performance.now() - t > 24) break; make(g); } } else if (best) make(best); };
+  return { make, hide, get stats() { return { near: groups.filter(g => g.n).length, cells: cells.size }; } };
+}
+export async function createCityMeshes({ R, world, kit, mS, root, onProgress }) {
+  const L = world.buildings.filter(b => b.city), C = 110, st = new Map(), look = (B, b) => { const vr = rng(b.id * 57 + 1), l = .84 + vr() * .3, w = (vr() - .5) * .14; B.vr = [l * (1 + w), l, l * (1 - w)]; B.dirt = .15 + vr() * .5; };
+  const groups = L.map(b => { const g = { b, x: b.x, y: b.y, z: b.z, r: b.r, cell: Math.floor(b.x / C) + '_' + Math.floor(b.z / C), far(B) { look(B, b); farCity(B, b, describeCity(b)); }, near(B) { look(B, b); buildIntact(B, b); if (!b.frac) b.desc = null; } }; st.set(b, g); return g; }), set = await lodSet({ R, kit, mS, root, groups, near: 125, free: true, tick: k => onProgress(.62 + .08 * k, 'Raising the buildings') });
+  const map = new Map(L.map(b => { const g = st.get(b); return [b, { get visible() { return !g.off; }, set visible(v) { set.hide(g, !v); } }]; }));
+  return { map, dirty(b) { st.get(b).dirty = true; return map.get(b); }, reset(b, broken) { const g = st.get(b); set.hide(g, false); if (broken && g.n) g.dirty = true; R.staticShadowDirty = true; }, get stats() { return set.stats; } };
+}
+/** street furniture: the same two levels. Every prop knows its two meshes and its place in them, so that it can be bent later */
+export async function createCityProps({ R, kit, mS, root, props, DRAW, onProgress }) {
+  const C = 112, Q = 37.4, by = new Map(); for (const p of props) { const k = Math.floor(p.x / Q) + '_' + Math.floor(p.z / Q); (by.get(k) || by.set(k, []).get(k)).push(p); }
+  const one = (B, p, l) => { const r = rng(p.id * 13 + 7), v0 = B.v, vr = rng(p.id * 71 + 3), l2 = .76 + vr() * .42, w = (vr() - .5) * .16; B.ao = 1; B.gloss = 0; B.vr = [l2 * (1 + w), l2, l2 * (1 - w)]; B.dirt = Math.pow(vr(), 1.5); DRAW[p.k](B, p, l, r); (p.vr ||= [])[l] = [v0, B.v]; };
+  const groups = [...by.values()].map(L => { let x = 0, z = 0, y = 0, r = 0; for (const p of L) { x += p.x / L.length; z += p.z / L.length; y += p.y / L.length; } for (const p of L) r = Math.max(r, Math.hypot(p.x - x, p.z - z)); const chunk = { lod: [null, null] }, g = { L, x, y, z, r, chunk, cell: Math.floor(x / C) + '_' + Math.floor(z / C), far(B) { for (const p of L) { one(B, p, 1); p.chunk = chunk; p.group = g; } }, near(B) { for (const p of L) one(B, p, 0); }, keep: () => L.some(p => p.orig), made(m) { chunk.lod[0] = m; }, dropped() { chunk.lod[0] = null; } }; return g; });
+  const set = await lodSet({ R, kit, mS, root, groups, near: 80, free: false, tick: k => onProgress(.70 + .03 * k, 'Raising the buildings') }); for (const g of groups) g.chunk.lod[1] = g.m; return { /** before something is bent, both meshes must be there */ ready(p) { if (!p.group.n) set.make(p.group); }, get stats() { return set.stats; } };
+}

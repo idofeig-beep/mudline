@@ -2,6 +2,8 @@
 // swell that ships float on (same formula in JS and GLSL), a ripple + foam simulation around the camera for wakes and splashes, duckweed, shore foam, rain rings.
 import * as THREE from 'three';
 import { HO } from './map.js';
+import { MAP } from './maps.js';
+const WT = { clear: '', sig: 'vec3(.36,.085,.060)', shallow: 'vec3(.010,.066,.066)', deep: 'vec3(.0025,.0165,.034)', ...MAP.water };
 import { imageTex, noiseTex } from './textures.js';
 import { ATMO_PARS, atmoUniforms, W } from './atmo.js';
 import { GROUND_GLSL } from './terrain.js';
@@ -63,9 +65,9 @@ export async function createWater({ R, map, world }) {
         // ---- what is below
         vec3 bp=wp(suv); float th=distance(bp,vW), bed=hBil(p), dep=max(vW.y-bed,0.); if(texture2D(tD,suv).x>.99999) th=400.;  vec2 ro=(viewMatrix*vec4(n.x,0.,n.z,0.)).xy*vec2(.55,.8)*min(th,1.6)/(dist*.35+1.5)*.55; vec2 ru=clamp(suv+ro,.001,.999); vec3 rp=wp(ru); if(rp.y>vW.y+.03||texture2D(tD,ru).x>.99999){ ru=suv; rp=bp; } float path=min(distance(rp,vW),120.), ry=max(vW.y-rp.y,0.); if(texture2D(tD,ru).x>.99999){ path=120.; ry=30.; }
         vec3 under=texture2D(tC,ru).rgb; // clear water off the coast, brown only in the swamp: clr 0 swamp .. 1 open water; deep = how far down the bed is
-        float clr=smoothstep(.008,.17,max(vE,.5*(textureLod(mB,vW.xz/2048.+.5,4.).g+textureLod(mB,vW.xz/2048.+.5,5.).g)))*(1.-.75*smoothstep(.25,.7,mb.b)*(1.-sea)), deep=smoothstep(2.5,15.,dep+(n0.g-.5)*5.); vec3 sig=mix(vec3(1.35,1.6,2.6),vec3(.36,.085,.060),clr); float shw=sunShadow(vW,vec3(0.,1.,0.)), shd=mix(.72,1.,shw); vec3 lit=wU[7].rgb*.42*skyVis(vW)+SUN_COL*max(SUN_DIR.y,.0)*.55*shd;
+        float clr=smoothstep(.008,.17,max(vE,.5*(textureLod(mB,vW.xz/2048.+.5,4.).g+textureLod(mB,vW.xz/2048.+.5,5.).g)))*(1.-.75*smoothstep(.25,.7,mb.b)*(1.-sea)), deep=smoothstep(2.5,15.,dep+(n0.g-.5)*5.); ${WT.clear} vec3 sig=mix(vec3(1.35,1.6,2.6),${WT.sig},clr); float shw=sunShadow(vW,vec3(0.,1.,0.)), shd=mix(.72,1.,shw); vec3 lit=wU[7].rgb*.42*skyVis(vW)+SUN_COL*max(SUN_DIR.y,.0)*.55*shd;
         float ca=texture2D(wv,rp.xz/2.7+dr*.05).b*texture2D(wv,rp.zx/3.9-dr*.04).b; under*=1.+shd*(smoothstep(.27,.42,ca)*1.7-.35)*exp(-ry*mix(1.1,.28,clr))*smoothstep(.0,.3,ry)*(1.-.5*wU[8].y)*(1.-smoothstep(70.,230.,dist));
-        vec3 tr=exp(-sig*(path*.55+ry*.75)); vec3 scat=mix(vec3(.036,.036,.018),mix(vec3(.010,.066,.066),vec3(.0025,.0165,.034),deep),clr)*lit*.95; scat+=mix(vec3(.05,.032,.008),mix(vec3(.01,.075,.062),vec3(.004,.036,.050),deep),clr)*SUN_COL*shd*pow(clamp(dot(-V,SUN_DIR)*.5+.5,0.,1.),4.)*.09*(.3+max(0.,sl.x+.2)*sea); vec3 body=under*tr+scat*(1.-tr);
+        vec3 tr=exp(-sig*(path*.55+ry*.75)); vec3 scat=mix(vec3(.036,.036,.018),mix(${WT.shallow},${WT.deep},deep),clr)*lit*.95; scat+=mix(vec3(.05,.032,.008),mix(vec3(.01,.075,.062),vec3(.004,.036,.050),deep),clr)*SUN_COL*shd*pow(clamp(dot(-V,SUN_DIR)*.5+.5,0.,1.),4.)*.09*(.3+max(0.,sl.x+.2)*sea); vec3 body=under*tr+scat*(1.-tr);
         // ---- reflection
         float cosv=max(dot(n,V),.001); vec3 nr=normalize(vec3(n.x,n.y*1.0,n.z)); vec3 Rf=reflect(-V,nr); Rf.y=abs(Rf.y); float F=.02+.98*pow(1.-max(dot(nr,V),gz*.5),5.); F=min(F,1.)*mix(1.,.82,smoothstep(100.,900.,dist)); vec3 sky=skyAt(Rf,2.); vec3 refl=sky*mix(1.,skyVis(vW+vec3(0.,1.,0.)),.6);
         if(mOn>.5){ vec4 mc=mVP*vec4(vW.x,0.,vW.z,1.); vec2 mu=mc.xy/mc.w*.5+.5; vec2 of=(viewMatrix*vec4(n.x,0.,n.z,0.)).xy; vec2 d=vec2(of.x*.22,-abs(of.y)*.0-n.z*0.+of.y*.35)*mix(.5,1.,calm)*clamp(12./(dist+6.),.12,1.); vec3 m0=texture2D(tM,clamp(mu+d,.002,.998)).rgb, m1=texture2D(tM,clamp(mu+d*1.7+vec2(0.,.004),.002,.998)).rgb, m2=texture2D(tM,clamp(mu+d*.4-vec2(0.,.004),.002,.998)).rgb; refl=m0*.5+m1*.25+m2*.25; }

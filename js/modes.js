@@ -5,6 +5,7 @@ import { WPN } from './defs.js';
 import { Machine } from './machines.js';
 import { newPilot } from './pilot.js';
 import { clamp } from './rigmath.js';
+import { MAP } from './maps.js';
 
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
 export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 900, blackhawk: 780, chinook: 960, f22: 800, su35: 950, a10: 1300, reaper: 900, fpv: 150, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
@@ -35,8 +36,7 @@ export const CALLS = [
 ];
 const CALL = Object.fromEntries(CALLS.map(c => [c.id, c])), UP = Object.fromEntries(UPS.map(u => [u.id, u]));
 export const LEVELS = [{ id: 'easy', name: 'Easy', pay: .65, slow: 1.7, wave: .72 }, { id: 'normal', name: 'Normal', pay: 1, slow: 1, wave: 1 }, { id: 'hard', name: 'Hard', pay: 1.4, slow: .7, wave: 1.32 }];
-const HOMES = { 1: ['meadow', 'harrow'], 2: ['meadow', 'harrow', 'port'], 3: ['meadow', 'harrow', 'port', 'kilo'] };
-const HQ = { x: 590, z: -128, hp: 9000 };
+const HOMES = MAP.homes, HQ = MAP.hq;
 
 /** the headquarters of Last Stand: a real house on the map with its own health. Units see it and shoot at it like at any other unit */
 export class Bastion extends Machine {
@@ -146,7 +146,7 @@ export function createModes(war) {
       if (!this.set) this.choose(); if (rnd() < .05 && m > 350) this.improve(); if (m > 1400 && rnd() < .12) this.bomb(); const c = this.set.reduce((a, id) => a + price(id, t), 0); if (G.money[t] < c) { const f = W.outposts.find(o => o.owner === t && (o.contest > now - 5 || o.progress < .9)); if (f && G.money[t] >= price('rifleman', t) * 2) this.set = ['rifleman', 'rifleman']; return; } this.land(this.set); this.set = null;
     }
     choose() {
-      const t = this.t; let ar = 0, ai = 0, sea = 0, mysea = 0, me = 0, foe = 1, inf = 0, mi = 0, ma = 0, aa = 0, n = {}; for (const u of war.units) { if (!u.alive || u.def.id === 'hq') continue; const c = COST[u.def.id] || 0, k = u.def.kind; if (u.team === t) { me += c; n[u.def.id] = (n[u.def.id] || 0) + 1; if (k === 'man') mi++; if (k === 'veh') ma += c; if (u.def.aa || u.def.id === 'antiair' || u.def.role === 'fighter') aa += c; } else { foe += c; if (k === 'veh') ar += c; else if (k === 'air') ai += c; else if (k === 'sea') sea += c; else inf += c; } if (k === 'sea' && u.team === t) mysea += c; } const shore = W.outposts.filter(o => /port|chapel|harrow|kilo/.test(o.id) && (o.owner === t || o === war.minds[t]?.main?.())).length;
+      const t = this.t; let ar = 0, ai = 0, sea = 0, mysea = 0, me = 0, foe = 1, inf = 0, mi = 0, ma = 0, aa = 0, n = {}; for (const u of war.units) { if (!u.alive || u.def.id === 'hq') continue; const c = COST[u.def.id] || 0, k = u.def.kind; if (u.team === t) { me += c; n[u.def.id] = (n[u.def.id] || 0) + 1; if (k === 'man') mi++; if (k === 'veh') ma += c; if (u.def.aa || u.def.id === 'antiair' || u.def.role === 'fighter') aa += c; } else { foe += c; if (k === 'veh') ar += c; else if (k === 'air') ai += c; else if (k === 'sea') sea += c; else inf += c; } if (k === 'sea' && u.team === t) mysea += c; } const shore = W.outposts.filter(o => (MAP.shore || []).includes(o.id) && (o.owner === t || o === war.minds[t]?.main?.())).length;
       const save = G.money[t] + income(t) * 45, w = SETS.map(S => { const c = S.reduce((a, id) => a + price(id, t), 0), id = S[0], d = war.spec[id]; if (c > save) return 0; let k = { rifleman: mi < 10 ? 5 : 2.2, antitank: .5 + 4 * ar / foe, antiair: ai > 0 ? .4 + 5 * ai / foe : .05, sniper: .5, engineer: (W.bridges || []).some(b => !b.alive) && !(n.engineer > 1) ? 5 : .7, mortar: .5, matv: .8, btr: 1.2, cv90: 1.3, t90: 1.6, abrams: 1.5, merkava: 1, gepard: .1 + 5 * ai / foe, sam: .05 + 3.5 * ai / foe, howitzer: .5, himars: .4, apache: .4 + 1.6 * ar / foe, hind: .7, blackhawk: .8, a10: .15 + 1.4 * ar / foe, su35: .4, f22: .05 + 4 * ai / foe, reaper: .35, fpv: .2 + .8 * ar / foe, gunboat: (.35 + .35 * shore + 4 * sea / foe), rhib: .3 + .3 * shore, destroyer: .12 + .16 * shore + 2 * sea / foe, submarine: .15 + 3 * sea / foe }[id] ?? .3; if (d.kind === 'sea' && mysea > me * .3) k *= .1; if (/antiair|gepard|sam|f22/.test(id) && aa > ai * 1.1) k *= .15; if (d.kind !== 'man' && mi < 6) k *= .35; return k / (1 + (n[id] || 0) * (d.kind === 'man' ? .12 : .8)); });
       let s = w.reduce((a, b) => a + b, 0) * rnd(), i = 0; for (; i < w.length - 1; i++) { s -= w[i]; if (s <= 0) break; } this.set = w[i] ? SETS[i] : SETS[0];
     }

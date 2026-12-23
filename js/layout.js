@@ -1,5 +1,6 @@
 // WHERE things stand: trees, rocks, logs, buildings, sandbags... Pure data, seeded, so every visit shows the same islands.
-import { rng, noise, fbm, smooth } from './map.js';
+import { rng, noise, fbm, smooth } from './rand.js';
+import { MAP } from './maps.js';
 
 export const TREE = ['cypress', 'oak', 'alder', 'birch', 'pine', 'snag', 'sapling'];
 //               trunk r, height, crown r (share of h), crown base (share), leaf opacity per metre
@@ -39,22 +40,28 @@ export const BUILDINGS = [ // kind, x, z, yaw
   // Firebase Kilo
   ['bunker', 536, -104, -PI / 2], ['bunker', 584, -54, .2], ['bunker', 606, -112, 1.7], ['tower', 540, -66, .1], ['tower', 612, -76, .1], ['office', 590, -128, 0], ['house', 556, -138, .2],
 ];
-export const OUTPOSTS = [['port', 'Port Veld', 206, 446, 30], ['ridge', 'Signal Ridge', -484, -438, 26], ['meadow', 'Long Meadow', -452, 304, 28], ['chapel', 'Drowned Chapel', 20, 26, 24], ['harrow', 'Harrow Wood', 345, -490, 26], ['kilo', 'Firebase Kilo', 572, -92, 30]];
+export const OUTPOSTS = MAP.outposts;
+if (MAP.build) Object.assign(BUILD, MAP.build);
 
 export function createLayout(map) {
   const r = rng(4242), R = (a, b) => a + (b - a) * r(), pick = a => a[r() * a.length | 0];
   const occ = new Map(), key = (x, z) => (Math.floor(x / 6) * 4096 + Math.floor(z / 6));             // simple occupancy so nothing overlaps
   const put = (x, z, q) => { const k = key(x, z); (occ.get(k) || occ.set(k, []).get(k)).push([x, z, q]); };
   const clear = (x, z, q) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const a = occ.get(key(x + i * 6, z + j * 6)); if (a) for (const o of a) if (Math.hypot(o[0] - x, o[1] - z) < o[2] + q) return false; } return true; };
-  const br = map.info.bridges, taken = (x, z) => { if (x > 114 && x < 198 && z > 380 && z < 530) return true; for (const b of br) { const dx = b.bx - b.ax, dz = b.bz - b.az, L2 = dx * dx + dz * dz, t = Math.max(-.06, Math.min(1.06, ((x - b.ax) * dx + (z - b.az) * dz) / L2)); if (Math.hypot(x - b.ax - dx * t, z - b.az - dz * t) < 8.5) return true; } return false; };
+  const br = map.info.bridges, taken = (x, z) => { for (const q of MAP.quays || []) if (x > q.x0 - 8 && x < q.x1 + 7 && z > q.z0 - 8 && z < q.z1 + 6) return true; for (const b of br) { const dx = b.bx - b.ax, dz = b.bz - b.az, L2 = dx * dx + dz * dz, t = Math.max(-.06, Math.min(1.06, ((x - b.ax) * dx + (z - b.az) * dz) / L2)); if (Math.hypot(x - b.ax - dx * t, z - b.az - dz * t) < 8.5) return true; } return false; };
   const roadNear = (x, z, m) => { if (taken(x, z)) return true; for (let k = 0; k < 6; k++) { const a = k * 1.047; if (map.mask(2, x + Math.cos(a) * m, z + Math.sin(a) * m) > .22) return true; } return map.mask(2, x, z) > .22; };
-  const buildings = BUILDINGS.map(([kind, x, z, yaw], i) => { const d = BUILD[kind]; let y = 0, lo = 1e9; const n = []; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const lx = u * d.w / 2, lz = v * d.d / 2, h = map.height(x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)); n.push(h); lo = Math.min(lo, h); } n.sort((a, b) => a - b); y = Math.max(n[3], kind === 'chapel' ? .5 : .7) + .06; const R0 = Math.hypot(d.w, d.d) / 2; for (let u = -d.w / 2; u <= d.w / 2 + .1; u += 3) for (let v = -d.d / 2; v <= d.d / 2 + .1; v += 3) put(x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw), 3.6); return { id: i, kind, x, z, yaw, y, lo, r: R0, ...d }; });
+  const buildings = (typeof MAP.buildings === 'function' ? MAP.buildings(map) : MAP.buildings || BUILDINGS).map(([kind, x, z, yaw, own], i) => { const d = own ? { ...BUILD[kind], ...own } : BUILD[kind]; let y = 0, lo = 1e9; const n = []; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const lx = u * d.w / 2, lz = v * d.d / 2, h = map.height(x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)); n.push(h); lo = Math.min(lo, h); } n.sort((a, b) => a - b); y = Math.max(n[3], kind === 'chapel' ? .5 : .7) + .06; const R0 = Math.hypot(d.w, d.d) / 2; for (let u = -d.w / 2; u <= d.w / 2 + .1; u += 3) for (let v = -d.d / 2; v <= d.d / 2 + .1; v += 3) put(x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw), 3.6); return { id: i, kind, x, z, yaw, y, lo, r: R0, ...d }; });
   for (const p of OUTPOSTS) put(p[2], p[3], 4);
 
   // ---- man-made props: {k,x,z,yaw,s}
   const props = []; const P = (k, x, z, yaw = 0, o = {}) => { props.push({ k, x, z, yaw, ...o }); put(x, z, o.q ?? 1.6); };
   const line = (k, x0, z0, x1, z1, step, skip = .06, jit = .05) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / step), yaw = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) { if (r() < skip) continue; const t = (i + .5) / n; P(k, x0 + (x1 - x0) * t + R(-jit, jit), z0 + (z1 - z0) * t + R(-jit, jit), yaw + R(-jit, jit), { q: 1.2 }); } };
   const ring = (k, x, z, rad, a0, a1, step, skip) => { const n = Math.round(rad * (a1 - a0) / step); for (let i = 0; i < n; i++) { if (r() < skip) continue; const a = a0 + (a1 - a0) * (i + .5) / n; P(k, x + Math.sin(a) * rad, z + Math.cos(a) * rad, a + R(-.05, .05), { q: 1.2 }); } };
+  // ---- vegetation
+  const trees = [], bushes = [], rocks = [], logs = [], stumps = [], extra = {}; const free = (x, z, q, m) => clear(x, z, q) && !roadNear(x, z, m);
+  const T = (type, x, z, s) => { const age = r(), sz = type === 6 ? R(.6, 1.25) : age < .22 ? R(.52, .8) : age > .86 ? R(1.15, 1.36) : R(.8, 1.15); trees.push({ type, x, z, s: s * sz, yaw: R(0, PI * 2), lean: r() < .13 ? R(-.2, .2) : R(-.045, .045) }); put(x, z, type === 1 ? 2.2 : 1.3); };
+  // another map places its own things with the same helpers
+  if (MAP.layout) { MAP.layout({ map, r, R, pick, P, line, ring, put, clear, free, roadNear, taken, T, trees, bushes, rocks, logs, stumps, props, buildings, extra, noise, fbm, smooth }); return { trees, bushes, rocks, logs, stumps, props, buildings, hedges: [], extra }; }
   // Firebase Kilo: hesco square with gates, sandbag nests, containers, drums
   for (const [a, b, c, d] of [[530, -140, 566, -148], [578, -150, 618, -142], [622, -136, 626, -98], [624, -84, 620, -52], [612, -40, 578, -32], [562, -34, 532, -46], [526, -56, 522, -76], [522, -96, 526, -130]]) line('hesco', a, b, c, d, 1.25, .03);
   for (const [x, z, a] of [[548, -88, -1.6], [566, -46, 0], [598, -64, .8], [604, -92, 1.5], [562, -118, 3.1]]) ring('sandbag', x, z, 2.3, a - 1.5, a + 1.5, 1.35, 0);
@@ -82,9 +89,6 @@ export function createLayout(map) {
   for (const [x, z] of [[-326, 116], [-112, 24], [196, -196], [432, -36], [272, 262], [-462, -150], [602, 78]]) { P('barrier', x + 4, z + 1, R(0, 3), { q: 2 }); P('barrier', x + 6.4, z - 2.6, R(0, 3), { q: 2 }); }
   for (const [x, z] of [[-430, 180], [-350, 210], [-396, 380], [130, 60], [150, -100], [330, 380], [530, 300], [-560, 180]]) P('wreck', x + 7, z + 6, R(0, 6), { q: 4 });
 
-  // ---- vegetation
-  const trees = [], bushes = [], rocks = [], logs = [], stumps = []; const free = (x, z, q, m) => clear(x, z, q) && !roadNear(x, z, m);
-  const T = (type, x, z, s) => { const age = r(), sz = type === 6 ? R(.6, 1.25) : age < .22 ? R(.52, .8) : age > .86 ? R(1.15, 1.36) : R(.8, 1.15); trees.push({ type, x, z, s: s * sz, yaw: R(0, PI * 2), lean: r() < .13 ? R(-.2, .2) : R(-.045, .045) }); put(x, z, type === 1 ? 2.2 : 1.3); };
   // hedgerows: earth banks with shrubs and the odd tree, gaps to pass
   const hedges = [[-650, 150, -520, 170], [-520, 170, -478, 160], [-430, 176, -330, 200], [-330, 200, -290, 300], [-620, 250, -560, 236], [-400, 260, -330, 270], [-560, 350, -500, 380], [-500, 380, -430, 376], [-400, 390, -300, 370], [-470, 440, -350, 450], [-620, 400, -580, 470], [-540, 60, -480, 90], [-420, 60, -350, 70], [300, 440, 360, 460], [350, 330, 400, 350], [380, 520, 460, 540], [540, 380, 590, 420], [300, 360, 330, 420]];
   for (const [x0, z0, x1, z1] of hedges) { const L = Math.hypot(x1 - x0, z1 - z0); let gap = 0; for (let d = 0; d < L; d += 1.7) { if (gap > 0) { gap -= 1.7; continue; } if (r() < .035) { gap = 9; continue; } const t = d / L, x = x0 + (x1 - x0) * t + 5 * noise(d * .04, x0) + R(-.5, .5), z = z0 + (z1 - z0) * t + 5 * noise(d * .04 + 40, z0) + R(-.5, .5); if (map.height(x, z) < .5 || !free(x, z, .7, 3)) continue; bushes.push({ x, z, s: R(1.1, 1.7), yaw: R(0, 6.28), t: r() * 3 | 0, hedge: 1 }); put(x, z, .5); if (r() < .07) T(pick([2, 1, 3]), x + .8, z, .8); } }
@@ -105,5 +109,5 @@ export function createLayout(map) {
     if (h > -.3 && q3 > 1 - .008 * (fo + sw) && free(x, z, .7, 3)) { stumps.push({ x, z, s: R(.7, 1.3), yaw: R(0, 6.28) }); put(x, z, .7); continue; }
     const q4 = r(), rockP = (west && z < -120 ? .028 + sl * .12 : .0035 + (h < .8 ? .006 : 0) + sl * .02) * (n2 > 0 ? 1.7 : .6); if (q4 < rockP && h > -1 && free(x, z, 1.4, 3.4)) { const s = Math.pow(r(), 2.2) * 2.5 + .45; rocks.push({ x, z, s, yaw: R(0, 6.28), t: r() * 4 | 0 }); put(x, z, s); }
   }
-  return { trees, bushes, rocks, logs, stumps, props, buildings, hedges };
+  return { trees, bushes, rocks, logs, stumps, props, buildings, hedges, extra };
 }

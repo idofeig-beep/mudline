@@ -10,6 +10,7 @@ import { createUI } from './ui.js';
 import { turn } from './work.js';
 import { createBeacons } from './beacon.js';
 import { createDayNight } from './daynight.js';
+import { MAP } from './maps.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
 // Settings are kept twice: in the storage that all games of this site share (another one may fill it up or empty it) and in a cookie that belongs to this game alone
@@ -34,7 +35,7 @@ const easy = () => { const b = document.createElement('button'); b.id = 'easy'; 
 async function start() {
   if (location.hash === '#trace') { $('load').innerHTML = '<pre style="font:14px/1.35 monospace;white-space:pre-wrap;user-select:text"></pre>'; $('load').firstChild.textContent = store.get('trace', 'empty'); return; }
   if (location.hash === '#perf') store.set('trace', '');
-  const canvas = $('view');
+  if ($('lt')) $('lt').textContent = MAP.load || 'Loading'; const canvas = $('view');
   let R; if (!TEST) { store.set('boot', Date.now()); addEventListener('pagehide', leave); slow = setTimeout(easy, 30000); }
   const quality = TEST ? 'medium' : ({ low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' }[store.get('q', 'auto')] || (froze ? 'low' : 'medium')), auto = store.get('q', 'auto') === 'auto';
   try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
@@ -74,7 +75,7 @@ async function start() {
   if ((auto || !room) && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); if (!R.gpu.soft) store.set('room', R.room); if (!auto) R.setQuality(quality); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
   if (!froze) ui.applyOwn(); else ui.optMarks(); await ui.cycle(); bootDone(); bar(1, 'Ready');
   if (froze && !R.gpu.soft) $('froze').hidden = false;
-  $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
+  ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
   addEventListener('resize', () => R.resize(innerWidth, innerHeight));
   let last = performance.now(), shown = 0; const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
   const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; step(dt); draw(dt); shown = performance.now(); };
