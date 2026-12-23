@@ -1,6 +1,7 @@
 // defs.js: every number that balances the battle. Penetration/armour share one scale (rifle 1 ... tank gun 68).
 // ---- weapons. type: bullet (instant ray + visible tracer), shell (flat, fast), arc (indirect), rocket (unguided), missile (guided), bomb, torp
 // rate: seconds between shots in a burst, burst: shots per burst, pause: seconds between bursts, err: aiming error in radians
+import { DEF as MON } from './data-monsters.js';
 export const WPN = {
   rifle: { type: 'bullet', dmg: 31, pen: 1, rate: .11, burst: [2, 5], pause: [.45, 1.5], mag: 30, reload: 2.9, range: 230, best: 110, err: .0115, speed: 820, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
   ak: { type: 'bullet', dmg: 33, pen: 1.2, rate: .12, burst: [2, 4], pause: [.5, 1.6], mag: 30, reload: 2.9, range: 200, best: 90, err: .0135, speed: 740, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
@@ -100,3 +101,5 @@ export const DEF = {
   gunboat: sea({ hp: 760, arm: [6, 5, 5, 4], spd: 17, acc: 1.4, turn: .3, w: ['naval76', 'hmg', 'depth'], slew: .9, elev: [-.1, 1.2], crewN: 4, value: 8, ship: 'boat', size: [3, 13] }),
   rhib: sea({ hp: 130, arm: [1, 1, 1, 1], spd: 20, acc: 4, turn: .8, w: ['hmg'], slew: 2.5, elev: [-.3, .8], crewN: 1, value: 2.5, ship: 'boat', cargo: ['rifleman', 'gunner', 'rifleman', 'rifleman'], sig: 2, h: 1.6, size: [1.2, 3.6] }),
 };
+
+Object.assign(DEF, MON);

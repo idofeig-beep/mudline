@@ -15,7 +15,7 @@ export class Arsenal {
   // ------------------------------------------------------------------ geometry helpers
   // shortest distance test between a shot segment and a unit; returns {t along segment 0..1, face, x,y,z} or null
   hitUnit(u, ax, ay, az, bx, by, bz, grow = 0) {
-    if (u.hitTest) return u.hitTest(ax, ay, az, bx, by, bz, grow); const p = u.pos;
+    if (u.hitTest) { const h = u.hitTest(ax, ay, az, bx, by, bz, grow); if (h !== undefined) return h; } const p = u.pos;
     if (u.def.kind === 'man') {
       const h = u.bodyH, r = .27 + grow, lie = h < .6; let sx = p.x, sz = p.z, sy = p.y + .15, ex = p.x, ez = p.z, ey = p.y + h - .15; if (lie) { const c = Math.cos(u.yaw), s = Math.sin(u.yaw); sx -= s * .8; sz -= c * .8; ex += s * .6; ez += c * .6; sy = p.y + .16; ey = p.y + .3; }
       const dx = bx - ax, dy = by - ay, dz = bz - az, ux = ex - sx, uy = ey - sy, uz = ez - sz, wx = ax - sx, wy = ay - sy, wz = az - sz, a = dx * dx + dy * dy + dz * dz, b = dx * ux + dy * uy + dz * uz, c = ux * ux + uy * uy + uz * uz, d = dx * wx + dy * wy + dz * wz, e = ux * wx + uy * wy + uz * wz, D = a * c - b * b;
@@ -62,7 +62,7 @@ export class Arsenal {
     if (r() < .5) fx.casing?.(V(m.x - dx * .5, m.y, m.z - dz * .5), V(-dz * 1.6, 1.6, dx * 1.6), d.cal);
     this.after(T, () => {
       const p = V(ex, ey, ez); this.suppress(m, p, u, (d.sup || 1) * (d.cal > 10 ? 1.6 : 1));
-      if (sh) shieldHit(war, sh, ex, ey, ez, d.dmg * (.6 + d.pen * .04), u); else if (uh) { const flesh = uh.u.def.kind === 'man'; fx.impact(flesh ? 'flesh' : 'metal', p, V(-dx, -dy, -dz), d.cal); if (!flesh) au.play('impact_metal', p, { vol: .6 }); const fall = clamp(1.15 - L / d.range * .45, .6, 1); this.damage(uh.u, { dmg: d.dmg * fall * (.75 + r() * .5), pen: d.pen, by: u, w: d, dir, face: uh.face, at: p, up: uh.up, low: uh.low, side: uh.side }); }
+      if (sh) shieldHit(war, sh, ex, ey, ez, d.dmg * (.6 + d.pen * .04), u); else if (uh) { const flesh = uh.u.def.kind === 'man' || uh.u.def.flesh; fx.impact(uh.u.def.flesh ? 'hide' : flesh ? 'flesh' : 'metal', p, V(-dx, -dy, -dz), d.cal); if (!flesh) au.play('impact_metal', p, { vol: .6 }); const fall = clamp(1.15 - L / d.range * .45, .6, 1); this.damage(uh.u, { dmg: d.dmg * fall * (.75 + r() * .5), pen: d.pen, by: u, w: d, dir, face: uh.face, at: p, up: uh.up, low: uh.low, side: uh.side }); }
       else if (wh) this.scenery(wh, p, d);
     });
   }

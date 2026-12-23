@@ -1,4 +1,5 @@
 // units-data.js: what the player can place. Text here is shown in the interface.
+import { CARDS as MON } from './data-monsters.js';
 export const TEAMS = [
   { id: 'blue', name: 'Blue', color: '#2f69b8' },
   { id: 'red', name: 'Red', color: '#b3281f' },
@@ -57,4 +58,7 @@ export const UNITS = [
   { id: 'gunboat', name: 'Gunboat', cat: 'naval', domain: 'boat', radius: 9, blurb: 'Quick boat with a 76 mm gun and depth charges for hunting submarines.', good: ['Submarine', 'Boats', 'Shore'], bad: ['Destroyer', 'Attack helicopters'] },
   { id: 'rhib', name: 'Assault Boat', cat: 'naval', domain: 'boat', radius: 3.4, blurb: 'Rubber speedboat that rushes four soldiers onto an enemy beach.', good: ['Landings', 'Speed'], bad: ['Any heavy gun'] },
 ];
+UNITS.push(...MON);
+/** the card sections that are not part of a present-day army */
+export const GROUPS = ['future', 'monsters', 'aliens', 'medieval'];
 export const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));

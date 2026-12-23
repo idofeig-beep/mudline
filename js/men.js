@@ -72,7 +72,7 @@ export class Man extends Unit {
   // ground enemies that matter to a rifleman, most urgent first
   threats() {
     const now = this.war.time, M = this.mind(), p = this.pos, L = M.near(p.x, p.z, 185, 16, c => c.u.def.kind !== 'air' && !c.u.submerged && !(c.u.down && !c.u.woundFire)); for (const c of L) { const v = this.sees.get(c.u); c.p = c.d * (v ? .55 : 1) * (c.u.down ? 2.2 : 1) * (c.u.target === this ? .7 : 1) * (now - c.t > 8 ? 1.5 : 1) + (c.u.def.kind === 'veh' && !this.canHurt(c.u) ? (c.d < 90 ? -15 : 40) : 0); } return L.sort((a, b) => a.p - b.p); }
-  canHurt(u) { const w = this.gun().def; return u.def.kind === 'man' || u.def.heli && w.type === 'bullet' || w.pen > u.def.arm[1] * .7 || (u.def.kind !== 'veh' && w.pen >= u.def.arm[1] * .5); }
+  canHurt(u) { const w = this.gun().def; return u.def.kind === 'man' || u.def.flesh && w.type !== 'arc' && w.pen * 9 > u.def.arm[1] || u.def.heli && w.type === 'bullet' || w.pen > u.def.arm[1] * .7 || (u.def.kind !== 'veh' && w.pen >= u.def.arm[1] * .5); }
 
   // ---------------------------------------------------------------- moving with the squad
   travel() {
