@@ -4,7 +4,7 @@ import { Unit, angTo, an } from './unit.js';
 import { clamp, wrap, damp, lerp, noise1 } from './rigmath.js';
 import { heliPilot, heliGuns, jetPilot, jetGuns, fpvPilot } from './pilot.js';
 
-class Flyer extends Unit {
+export class Flyer extends Unit {
   alt; needT; needP; task = null; sore = false; altWant; breakT; brk; brkDir; brkY; c; cargo; climb; dieT; dive; dropped; eg; egT; face; fired; fp; gunP; gunYaw; hfT; hitH; home; landed; lk; lockT; lz; lzT; mode; orb; passT; phT; phase; pitch; popT; roll; rotor; scare; scareBy; seedN; settle; side; spin; spool; tail; turnDir; unT; unloading; v; wT; want; wp; wreckH; yawV; // declared up front: keeps the objects fast
   constructor(war, def, team, x, y, z, yaw) { super(war, def, team, x, y, z, yaw); this.solo = true; this.pitch = 0; this.roll = 0; this.rotor = 0; this.mode = 'patrol'; this.cargo = def.cargo ? def.cargo.slice() : null; this.breakT = 0; this.seedN = war.rnd() * 50; this.lookYaw = yaw; this.gunYaw = 0; this.gunP = 0; this.home = { x, z }; }
   eye() { return { x: this.pos.x, y: this.pos.y + .5, z: this.pos.z }; }
@@ -14,7 +14,7 @@ class Flyer extends Unit {
   /** where its army needs it now: the flag they are taking or losing, else the biggest group of enemies on the ground */
   need() {
     const war = this.war, now = war.time, p = this.pos; if (this.task) return this.task; if (now < (this.needT || 0) && this.needP) return this.needP; this.needT = now + 3; const M = this.mind(), G = war.game, F = war.world.outposts || []; let b = null, bs = -1e9; const add = (x, z, k, name) => { const s = k - Math.hypot(x - p.x, z - p.z) / 900 + (this.needP && Math.hypot(this.needP.x - x, this.needP.z - z) < 60 ? .3 : 0); if (s > bs) { bs = s; b = { x, z, name }; } };
-    if (G?.kind === 'last') add(G.gate.x, G.gate.z, 1.2, 'the headquarters'); else for (const o of F) { const hot = now - (o.contest || -99) < 8; if (o.owner === this.team ? hot || o.progress < .95 : hot && o.owner) add(o.x, o.z, 1.6, o.name); } const m = M.main?.(); if (m) add(m.x, m.z, 1.9, m.name); for (const g of M.intel) if (!g.air) add(g.x, g.z, Math.min(1.3, .3 + g.v * .04), ''); return this.needP = b || { x: this.home?.x || 0, z: this.home?.z || 0, name: '' };
+    if (G?.kind === 'last') add(G.gate.x, G.gate.z, 1.2, 'the headquarters'); else if (war.calm) { if (!this.roamP || now > this.roamP.t) { const o = F[war.rnd() * F.length | 0] || { x: 0, z: 0 }, a = war.rnd() * 6.28, R = war.rnd() * 160; this.roamP = { x: o.x + Math.sin(a) * R, z: o.z + Math.cos(a) * R, t: now + 45 + war.rnd() * 50 }; } add(this.roamP.x, this.roamP.z, .2, ''); } else for (const o of F) { const hot = now - (o.contest || -99) < 8; if (o.owner === this.team ? hot || o.progress < .95 : hot && o.owner) add(o.x, o.z, 1.6, o.name); } const m = M.main?.(); if (m) add(m.x, m.z, 1.9, m.name); for (const g of M.intel) if (!g.air) add(g.x, g.z, Math.min(1.3, .3 + g.v * .04), ''); return this.needP = b || { x: this.home?.x || 0, z: this.home?.z || 0, name: '' };
   }
   // known enemy air defence, used to stay away from it
   aaNear(R = 520) { return this.mind().near(this.pos.x, this.pos.z, R, 40, c => c.u.def.aa || c.u.def.id === 'antiair' || c.u.def.role === 'fighter' && this.def.heli); }

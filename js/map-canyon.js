@@ -26,7 +26,7 @@ export const CANYON = {
   far(map, x, z, h) { const s = map.slope(x, z), g = map.mask(0, x, z), y = h + 5 * noise(x * .004, z * .004); const b = .75 + .5 * (noise(y * .3, 3) * .5 + .5); return h < .2 ? [.10, .075, .05] : s > .8 ? [.30 * b, .135 * b, .075 * b] : g > .5 ? [.10, .12, .045] : [.40, .25, .145]; },
 
   // ------------------------------------------------------------------ the look of the ground. layers: 0 stony dirt, 1 cracked mud, 2 grass, 3 cliff, 4 sand, 5 asphalt, 6 pebbles, 7 burned
-  ground: { grain: '.80+.10*nh_.b*(1.-smoothstep(40.,120.,vLodD))+.17*texture2D(nTex,mat2(.8,.6,-.6,.8)*vW.xz*.137).b+.19*texture2D(nTex,mat2(.6,.8,-.8,.6)*vW.xz*.057).g', even: 'smoothstep(16.,48.,vLodD)', spec: .3, rock: .095, under: 'col*vec3(.80,.86,.74)', pars: STRATA + /* glsl */`
+  ground: { pud: '0.', grain: '.80+.10*nh_.b*(1.-smoothstep(40.,120.,vLodD))+.17*texture2D(nTex,mat2(.8,.6,-.6,.8)*vW.xz*.137).b+.19*texture2D(nTex,mat2(.6,.8,-.8,.6)*vW.xz*.057).g', even: 'smoothstep(9.,32.,vLodD)', spec: .3, rock: .095, under: 'col*vec3(.80,.86,.74)', pars: STRATA + /* glsl */`
       float duneN(vec2 p,float t){ return sin(p.x*t+sin(p.y*t*.23)*1.7+sin(p.x*t*.11+p.y*t*.17)*2.1); }`,
     weights: /* glsl */`
       float rd=smoothstep(.12,.62,ma.b+nf*.22+nn*.12), pav=smoothstep(.83,.95,ma.b+nf*.05), gr=smoothstep(.15,.62,ma.r+nn*.5+nf*.3), play=smoothstep(.28,.72,ma.g+nn*.3+nf*.2), pe=smoothstep(.30,.75,mb.b+nf*.45+nn*.25)*(1.-pav), sa=smoothstep(.26,.72,mb.r+nn*.45+nf*.22);

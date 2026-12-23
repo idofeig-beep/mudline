@@ -17,5 +17,5 @@ vec4 zonePaint(vec2 w,float px,vec4 nb,vec4 nm,vec4 nf){
 `;
 export function createZones({ world }) {
   const O = world.outposts.slice(0, N), c = new THREE.Color(), shown = O.map(() => 0); O.forEach((o, i) => zP.value[i].set(o.x, o.z, o.r, 1));
-  return { update(dt) { O.forEach((o, i) => { const f = world.vis.props.zone(o), q = zC.value[i]; if (f.col) { c.set(f.col); const l = c.r * .3 + c.g * .55 + c.b * .15; q.x = Math.max(.01, l + (c.r - l) * 1.02) * .98; q.y = Math.max(.01, l + (c.g - l) * 1.02) * .98; q.z = Math.max(.01, l + (c.b - l) * 1.02) * .98; } const to = f.col ? f.p : 0; shown[i] += (to - shown[i]) * Math.min(1, dt * 5); if (Math.abs(to - shown[i]) < .002) shown[i] = to; q.w = shown[i]; }); } };
+  return { update(dt) { O.forEach((o, i) => { zP.value[i].z = world.noFlags ? -99 : o.r; const f = world.vis.props.zone(o), q = zC.value[i]; if (f.col) { c.set(f.col); const l = c.r * .3 + c.g * .55 + c.b * .15; q.x = Math.max(.01, l + (c.r - l) * 1.02) * .98; q.y = Math.max(.01, l + (c.g - l) * 1.02) * .98; q.z = Math.max(.01, l + (c.b - l) * 1.02) * .98; } const to = f.col ? f.p : 0; shown[i] += (to - shown[i]) * Math.min(1, dt * 5); if (Math.abs(to - shown[i]) < .002) shown[i] = to; q.w = shown[i]; }); } };
 }

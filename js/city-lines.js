@@ -1,12 +1,12 @@
 // Quay walls and the elevated road of Ruin City as plain numbers: used for collision (also in tests without graphics) and by city-street.js, which draws them.
 import { rng } from './rand.js';
-import { RIVER, CANAL, RAMPS, HIGHWAY, land, water, walled } from './city-plan.js';
+import { RIVER, CANAL, RAMPS, HIGHWAY, BRIDGES, land, water, walled } from './city-plan.js';
 const PI = Math.PI, hyp = Math.hypot;
-let LN = null;
+let LN = null; const onBridge = (x, z, h) => BRIDGES.some(b => { const dx = b.bx - b.ax, dz = b.bz - b.az, l = hyp(dx, dz), u = ((x - b.ax) * dx + (z - b.az) * dz) / l, v = Math.abs((x - b.ax) * dz - (z - b.az) * dx) / l; return u > -9 && u < l + 9 && v < b.w / 2 + h + .3; });
 /** quay walls as stretches {ax,az,bx,bz,nx,nz (towards the water),y,k: 'river'|'canal'|'harbour', par: parapet or not}, highway legs */
 export function lines() {
   if (LN) return LN; const walls = [], r = rng(515); const run = (P, k, sg) => { for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], l = hyp(bx - ax, bz - az); if (l < .1) continue; const n = Math.max(1, Math.round(l / 4)), dx = (bx - ax) / l, dz = (bz - az) / l, nx = -dz * sg, nz = dx * sg; for (let j = 0; j < n; j++) { const a = j / n, b = (j + 1) / n, A = [ax + (bx - ax) * a, az + (bz - az) * a], B = [ax + (bx - ax) * b, az + (bz - az) * b], mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; if (!walled(mx, mz)) continue; if (RAMPS.some(q => Math.abs((mx - q.x) * q.nz - (mz - q.z) * q.nx) < q.hw + 1.7 && Math.abs((mx - q.x) * q.nx + (mz - q.z) * q.nz) < 5)) continue; if (water(mx + nx * 3, mz + nz * 3) < .5 || water(mx - nx * 3, mz - nz * 3) > -.5) continue;
-        walls.push({ ax: A[0], az: A[1], bx: B[0], bz: B[1], nx, nz, y: land(mx - nx, mz - nz) + .05, k, par: k === 'harbour' ? 0 : r() < (k === 'canal' ? .16 : .13) ? 0 : 1 }); } } };
+        walls.push({ ax: A[0], az: A[1], bx: B[0], bz: B[1], nx, nz, y: land(mx - nx, mz - nz) + .05, k, par: k === 'harbour' || onBridge(mx, mz, l / n / 2) ? 0 : r() < (k === 'canal' ? .16 : .13) ? 0 : 1 }); } } };
   const off = (C, sg) => C.map((p, i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / l * p[2] * sg, p[1] + (b[0] - a[0]) / l * p[2] * sg]; }), clip = P => P;
   run(off(RIVER, -1), 'river', 1); run(off(RIVER, 1).filter(p => p[0] < 484 || p[1] < 86), 'river', -1); run(off(CANAL, 1), 'canal', -1); run(off(CANAL, -1), 'canal', 1); { const e = CANAL.at(-1); const P = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * PI; P.push([e[0] + Math.cos(a) * 7, e[1] + Math.sin(a) * 7]); } run(P, 'canal', -1); }
   run([[478, 86], [574, 86], [574, 216], [428, 216], [428, 300], [690, 300], [690, 362], [588, 362]], 'harbour', -1);

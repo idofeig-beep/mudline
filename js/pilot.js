@@ -41,8 +41,8 @@ function shootMan(u, P, dt) {
   const war = u.war, now = war.time, w = u.gun(), d = w.def, A = war.arsenal; u.heat = Math.max(0, (u.heat || 0) - dt * 1.6);
   if (d.type === 'arc') return mortar(u, P, w);
   if (w.mag <= 0 && !(w.reload > 0) && w.total > 0) u.reloadNow(); if (!P.fire || u.action || u.upS < .7 || !u.ready(w)) return; const m = u.muzzle();
-  if (d.type === 'bullet') {
-    const st = u.stance === 'prone' ? .5 : u.stance === 'crouch' ? .72 : 1, err = d.err * st * (P.zoom ? .3 : 1) * (u.speed > .8 ? 1.8 : 1) * (1 + u.heat * .9) * (1 + u.supp * .4); A.shoot(u, w, m, P.aim, err, null); u.spent(w); pace(u, w); u.heat = Math.min(2.2, u.heat + (d.cal > 10 ? .8 : .17)); u.view?.kick(d.cal > 10 ? 2.2 : w.id === 'mg' ? .7 : 1); return; }
+  if (d.type === 'bullet' || d.type === 'ray') {
+    const st = u.stance === 'prone' ? .5 : u.stance === 'crouch' ? .72 : 1, err = d.err * st * (P.zoom ? .3 : 1) * (u.speed > .8 ? 1.8 : 1) * (1 + u.heat * .9) * (1 + u.supp * .4); A.shoot(u, w, m, P.aim, err, null); u.spent(w); pace(u, w); u.heat = Math.min(2.2, u.heat + (d.cal > 10 ? .8 : .17)); u.view?.kick(d.type === 'ray' ? 1.2 : d.cal > 10 ? 2.2 : w.id === 'mg' ? .7 : 1); return; }
   const t = d.type === 'missile' ? quarry(P, d) : null; if (d.type === 'missile' && !t) return; A.shoot(u, w, m, P.aim, d.type === 'rocket' ? d.err * .5 : .01, t); w.mag--; w.total--; P.lock.t = 0; u.view?.kick(2.5); u.view?.rocket(false); const s = Math.sin(u.aimYaw), c = Math.cos(u.aimYaw); war.fx.dust?.({ x: u.pos.x - s * 1.6, y: u.pos.y + .3, z: u.pos.z - c * 1.6 }, { x: -s, y: .3, z: -c }, 1.6, war.world.surface(u.pos.x, u.pos.z)); if (w.total > 0) u.reloadNow();
 }
 function mortar(u, P, w) {
@@ -60,7 +60,7 @@ export function crew(u, dt) {
   if (once(P, 'smoke') && u.smokes > 0) { const y = u.yaw + u.turret; u.smokeT = -99; u.maybeSmoke({ x: u.pos.x + Math.sin(y) * 40, z: u.pos.z + Math.cos(y) * 40 }, true); } u.status = 'Under your control';
 }
 export function gunner(u, dt) {
-  const P = u.pilot, war = u.war, now = war.time, D = u.def, A = war.arsenal, w = u.w[P.w] || u.w[0], d = w.def, p = u.pos; u.target = P.lock.u; u.aimErr = 0;
+  const P = u.pilot, war = u.war, now = war.time, D = u.def, A = war.arsenal, w = u.w[P.w] || u.w[0], d = w.def, p = u.pos; u.target = P.lock.u; u.aimErr = 0; if (d.type === 'burn') return u.gunnery(dt); u.cooling?.(dt);
   if (d.type === 'arc') { const at = P.art || P.aim, L = u.dist(at), el = d.rocket ? .82 : .88, y = angTo(p, at); if (Math.abs(u.fwd) < .5 && !P.fwd && !P.turn) u.deployed = Math.min(1, u.deployed + dt / 1.4); const e = u.aimErr = u.aimWorld({ x: p.x + Math.sin(y) * 100, y: p.y + D.h * .8 + Math.tan(el) * 100, z: p.z + Math.cos(y) * 100 }, dt * 2.2); if (!P.fire || u.deployed < .95 || e > .04 || !u.ready(w) || L < d.min || L > d.range) return; u.zero = 1; A.shoot(u, w, u.muzzle(w.id), at, d.err * .7, null); u.spent(w); if (!d.rocket) w.next = now + d.pause[0] * .72; else if (w.burst > 0) w.next = now + d.rate; u.recoil = 1; if (!d.rocket) u.swayV += .7; u.view?.shot('main', w.mag); return; }
   if (d.airOnly) { const t = P.lock.u, at = t?.alive ? { x: t.pos.x, y: Math.max(t.pos.y, p.y + u.dist(t) * .35), z: t.pos.z } : P.aim; u.aimWorld(at, dt * 2); if (!P.fire || !u.ready(w)) return; const q = quarry(P, d); if (!q) return; A.shoot(u, w, u.muzzle('sam'), { x: q.pos.x, y: q.pos.y + 8, z: q.pos.z }, .02, q); u.spent(w); pace(u, w); w.next = now + 1.1; u.view?.shot('main', w.mag); return; }
   const e = u.aimErr = u.aimWorld(P.aim, dt * 1.5); if (!P.fire || !u.ready(w) || u.jam > 0 || D.tank && d.cal > 60 && now < (u.breech || 0)) return; const m = u.muzzle(w.id); let at = P.aim; const L = Math.hypot(at.x - m.x, at.y - m.y, at.z - m.z);

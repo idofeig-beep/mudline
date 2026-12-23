@@ -21,6 +21,8 @@ export const WEAPONS = {
   rpg: { parts: ['rpg'], rocket: 'rpg_rocket', butt: null, shoulder: [.03, -.2], lh: [0, -.03, -.5], lhv: 1, muzzle: [0, .122, .25], mag: [0, .12, .25] },
   stinger: { parts: ['stinger'], butt: null, shoulder: [.07, -.2], lh: [.0, .03, -.12], muzzle: [0, .115, .72], mag: [0, .1, -.3] },
   pistol: { parts: ['pistol'], butt: null, lh: null, muzzle: [0, .06, .17], mag: [0, -.05, 0] },
+  beam: { parts: ['beam'], fut: 1, butt: [.06, -.33], lh: [0, .055, .0], muzzle: [0, .155, .89], mag: [0, .0, .02] },
+  carb: { parts: ['carb'], fut: 1, butt: [.04, -.22], lh: [0, .03, -.03], muzzle: [0, .062, .69], mag: [0, -.05, .12] },
   mortar: { parts: [], butt: [.0, -.225], lh: [0, 0, 0], muzzle: [0, .07, .5], mag: [0, 0, .2] },
 };
 // wrist frames on the reference rifle (measured from the original artist pose)

@@ -7,7 +7,7 @@ import { createPlay } from './play.js';
 
 export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE }) {
   const $ = i => document.getElementById(i), B = document.body.classList, cv = $('view');
-  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval']];
+  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval'], ['future', 'Future']];
   const LOOKS = [['golden', 'Golden hour'], ['day', 'Midday'], ['storm', 'Storm'], ['night', 'Night']];
   const D = Object.fromEntries(UNITS.map(u => [u.id, u])), T = Object.fromEntries(TEAMS.map(t => [t.id, t]));
   let team = TEAMS[0].id, cat = 'infantry', pick = null, count = 1, yaw = 0, ghost = null, ghostKey = '', sel = null, hov = null, look = 'golden', slow = false, paused = false, cine = false, started = false;
@@ -69,7 +69,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
     const o = ray.ray.origin, d = ray.ray.direction; return world.ray(o.x, o.y, o.z, d.x, d.y, d.z, 3000);
   }
   function spots(id, x, z, n, a) { // a loose formation around the click
-    const r = D[id].radius || 2, gap = D[id].cat === 'infantry' ? 3.4 : r * 2.7, out = [], cols = n === 1 ? 1 : n <= 4 ? 2 : 4;
+    const r = D[id].radius || 2, gap = r < 1 ? 3.4 : r * 2.7, out = [], cols = n === 1 ? 1 : n <= 4 ? 2 : 4;
     for (let i = 0; i < n; i++) { const c = i % cols - (cols - 1) / 2, k = Math.floor(i / cols), j = n > 1 ? gap * .22 : 0;
       const lx = c * gap + (Math.random() - .5) * j, lz = -k * gap + (Math.random() - .5) * j;
       out.push([x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)]); }
@@ -77,7 +77,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   }
   const queue = []; // big groups enter over several frames so the game never hitches
   function put(id, tm, x, z, a, n = 1, quiet) {
-    if (id.startsWith('call:')) return play.useCall(id.slice(5), x, z, a); const G = play?.game && !quiet ? play.game : null; const g = [], air = D[id].cat === 'air'; let bad = '';
+    if (id.startsWith('call:')) return play.useCall(id.slice(5), x, z, a); const G = play?.game && !quiet ? play.game : null; const g = [], air = D[id].cat === 'air' || !!D[id].air; let bad = '';
     for (const [px, pz] of spots(id, x, z, n, a)) { const c = G ? G.canDeploy(id, px, pz) : war.canPlace(id, px, pz); if (!c.ok) { bad = c.reason; continue; } const cost = G ? G.price(id) : 0; if (G && !G.buy(id)) { bad = 'Not enough money'; play.poor(); break; } queue.push({ cost, id, team: tm, x: c.x ?? px, z: c.z ?? pz, yaw: a, y: air ? entry(id, c.x ?? px, c.z ?? pz) : undefined, g, own: !quiet }); g.push(1); }
     if (!g.length && !quiet) say(bad || 'No room there'); else if (air && !quiet) say(g.length > 1 ? `${g.length} × ${D[id].name} in the air` : `${D[id].name} is in the air`); g.length = 0; if (n === 1) flush(1);
   }
@@ -115,7 +115,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   function send(u, h, o) { // true when somebody is on the way
     const g = { x: h.x, z: h.z, name: o?.name || '' }; if (u.def.kind === 'air') { if (u.def.role === 'kamikaze') return false; u.task = g; u.needP = null; u.needT = 0; if (u.phase !== 'evade') u.phase = null; if (u.def.jet) u.phase = 'cruise'; if (u.cargo) { u.lz = null; u.lzT = 0; } u.nextThink = 0; return true; }
     if (u.def.kind === 'sea') { const k = u.navKind(), n = world.nav.nearest(k, h.x, h.z, o ? 330 : 90, world.nav.region(k, u.pos.x, u.pos.z) || 0); if (!n) return false; u.order = { x: n.x, z: n.z }; u.route.clear(); u.plan = null; u.nextThink = 0; return true; }
-    const s = u.squad; if (!s) return false; s.force = o && !play?.game?.noFlags ? { type: o.owner === u.team ? 'defend' : 'capture', x: o.x, z: o.z, o } : { type: 'order', x: h.x, z: h.z }; s.doneT = 0; war.minds[u.team].wake(s); return true;
+    const s = u.squad; if (!s) return false; s.force = o && !play?.game?.noFlags && !war.calm ? { type: o.owner === u.team ? 'defend' : 'capture', x: o.x, z: o.z, o } : { type: 'order', x: h.x, z: h.z }; s.doneT = 0; war.minds[u.team].wake(s); return true;
   }
   const place = h => world.outposts.find(o => Math.hypot(o.x - h.x, o.z - h.z) < o.r + 6);
   function orderTo(u, h) {
@@ -214,9 +214,12 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const vdSet = v => { R.setView?.(v); for (const b of $('sVd').children) b.classList.toggle('on', +b.dataset.v === v); }; $('sVd').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.set('vd', b.dataset.v); vdSet(+b.dataset.v); }; vdSet(+store.get('vd', 1));
   const mkMark = () => { for (const b of $('sMk').children) b.classList.toggle('on', (b.dataset.k === '1') === mkOn); for (const b of $('sHp').children) b.classList.toggle('on', (b.dataset.k === '1') === hpOn); }; $('sHp').onclick = e => { const b = e.target.closest('button'); if (!b) return; hpOn = b.dataset.k === '1'; store.set('hp', b.dataset.k); mkMark(); }; $('sMk').onclick = e => { const b = e.target.closest('button'); if (!b) return; mkOn = b.dataset.k === '1'; store.set('mk', b.dataset.k); mkMark(); }; mkMark();
   const range = (id, d, f) => { const r = $(id), go = () => { r.style.setProperty('--v', r.value / r.max * 100 + '%'); f(+r.value); }; r.value = store.get(id, d); r.oninput = () => { store.set(id, r.value); audio.unlock(); go(); }; go(); };
+  const flagsGo = () => { const on = !war.calm; if (world.noFlags === !on) return; world.noFlags = !on; world.vis.props.showFlags(on); if (world.poles) for (const [s, y1] of world.poles) s.y1 = on ? y1 : -99; };
+  const flagsSet = v => { war.flagsOn = v; for (const b of $('sFl').children) b.classList.toggle('on', (b.dataset.k === '1') === v); flagsGo(); if (!play?.game) for (const k in war.minds) for (const s of war.minds[k].squads) if (!s.force) { s.goal = null; s.orderT = 0; } }; $('sFl').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('fl', b.dataset.k); flagsSet(b.dataset.k === '1'); } };
   const DN = [[0, 'Off'], [1500, 'Slow'], [720, 'Normal'], [300, 'Fast']]; $('sDn').innerHTML = seg(DN, 'v'); const cycle = async (v = +store.get('dn', 0)) => { for (const b of $('sDn').children) b.classList.toggle('on', +b.dataset.v === v); await R.dn?.set(v); }; $('sDn').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('dn', b.dataset.v); cycle(+b.dataset.v); } };
   range('sV', .8, v => audio.setVolume(v)); range('sB', .15, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
   function applyOwn() { try { const o = Object.entries(JSON.parse(store.get('o', '{}'))); R.own = o.length > 0; for (const [k, v] of o) R.setOption?.(k, v); } catch {} optMarks(); }
+  flagsSet(store.get('fl', '1') !== '0');
   if (!store.works()) $('noSave').hidden = false;
 
   /* ---- keys ---- */
@@ -242,18 +245,19 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   function goTeam(t) {
     const L = war.units.filter(u => u.team === t && u.alive && !carried(u)); if (!L.length) return say(`${T[t].name} has nobody left`);
     const now = performance.now(); gI = gT === t && now - gAt < 9000 ? gI + 1 : 0; gT = t; gAt = now; setCine(false); if (pick) choose(pick); select(null); cam.follow(null);
-    const G = []; for (const u of L) { const air = u.def.cat === 'air', g = !air && G.find(g => !g.air && Math.hypot(g.x - u.pos.x, g.z - u.pos.z) < 75); if (g) { const n = g.u.push(u); g.x += (u.pos.x - g.x) / n; g.z += (u.pos.z - g.z) / n; g.y += (u.pos.y - g.y) / n; } else G.push({ x: u.pos.x, y: u.pos.y, z: u.pos.z, u: [u], air }); }
+    const G = []; for (const u of L) { const air = u.def.kind === 'air', g = !air && G.find(g => !g.air && Math.hypot(g.x - u.pos.x, g.z - u.pos.z) < 75); if (g) { const n = g.u.push(u); g.x += (u.pos.x - g.x) / n; g.z += (u.pos.z - g.z) / n; g.y += (u.pos.y - g.y) / n; } else G.push({ x: u.pos.x, y: u.pos.y, z: u.pos.z, u: [u], air }); }
     G.sort((a, b) => a.air - b.air || b.u.length - a.u.length); const g = G[gI % G.length]; if (g.air) { select(g.u[0]); cam.setPos(g.x - Math.sin(g.u[0].yaw) * 30, g.y + 8, g.z - Math.cos(g.u[0].yaw) * 30); cam.follow(g.u[0]); tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
-    let e = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== t && u.def.cat !== 'air') { const q = Math.hypot(u.pos.x - g.x, u.pos.z - g.z); if (q < bd) { bd = q; e = u; } }
+    let e = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== t && u.def.kind !== 'air') { const q = Math.hypot(u.pos.x - g.x, u.pos.z - g.z); if (q < bd) { bd = q; e = u; } }
     const spread = Math.max(...g.u.map(u => Math.hypot(u.pos.x - g.x, u.pos.z - g.z) + (u.def.radius || 1))), a0 = e ? Math.atan2(g.x - e.pos.x, g.z - e.pos.z) : cam.yaw + Math.PI, few = g.u.slice(0, 6); let best = null;
     for (let i = 0; i < 14; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .42, k = i < 7 ? 1 : .8, d = Math.min(95, 13 + spread * 1.5) * k, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d, y = Math.max(world.height(x, z), 0, g.y - 4) + 5 + d * .36; let s = 0; for (const u of few) s += Math.min(1, world.los(x, y, z, u.pos.x, u.pos.y + 1.3, u.pos.z)); s = s / few.length - i * .025; if (!best || s > best.s) best = { s, x, y, z }; if (s > .9) break; }
     cam.setPos(best.x, best.y, best.z); cam.lookAt(g.x, g.y + 1, g.z); for (const u of g.u.slice(0, 12)) O.ping(u);
   }
   $('tally').onclick = e => { const b = e.target.closest('button'); if (b) { tick(2); goTeam(b.dataset.t); } };
   function readouts() {
+    flagsGo();
     const s = war.stats(), rows = TEAMS.filter(t => s[t.id] && (s[t.id].alive || s[t.id].lost)), key = rows.map(t => t.id).join();
     if (key !== tallyKey) { tallyKey = key; $('tally').innerHTML = rows.map(t => `<button class="liq" data-t="${t.id}" data-tip="Go to ${t.name}" data-note="Click again for the next group" aria-label="Go to ${t.name} team" style="--c:${t.color}"><i></i><b></b><small></small></button>`).join(''); }
-    rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts && !play?.game ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
+    rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts && !play?.game && !war.calm ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
     if (sel && !war.units.includes(sel)) select(null); if (hov && !war.units.includes(hov)) hov = null; tagText();
   }
   ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });

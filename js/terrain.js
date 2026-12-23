@@ -9,7 +9,7 @@ import { MAP, asset } from './maps.js';
 
 // what the ground is made of and how its colour changes over large distances; a map may bring its own
 const SWAMP_G = {
-  pars: '', even: '0.', grain: '.62+.40*nh_.b+.34*nh_.r', rock: .16, under: 'col*vec3(.62,.68,.46)', normal: '',
+  pars: '', even: '0.', pud: '1.', grain: '.62+.40*nh_.b+.34*nh_.r', rock: .16, under: 'col*vec3(.62,.68,.46)', normal: '',
   weights: /* glsl */`
       float gr=ma.r*(1.-low*.85), fo=ma.g, rd=smoothstep(.12,.62,ma.b+nf*.35+nn*.2);
       gr=smoothstep(.12,.62,gr+nn*.55+nf*.3); fo=smoothstep(.15,.6,fo+nn*.4-nf*.25);
@@ -66,7 +66,7 @@ export async function createTerrain({ R, map, world, onProgress }) {
       float fk=smoothstep(farD.x,farD.y,vLodD); vec3 col=vec3(0.); vec2 dn=vec2(0.); float hgt=.5,wR=0.,wG=0.,wRd=0.,wS=0.,wM=0.;
       if(fk>0.){ float sw=0.; vec3 fc=vec3(0.); for(int i=0;i<8;i++){ float q=w[i]*w[i]; sw+=q; fc+=gMean[i]*q; } sw=1./max(sw,1e-4); vec4 nh_=texture2D(nTex,vW.xz*.41); col=fc*sw*(.62+.34*n2.r+.34*n4.g)*(${G.grain}); hgt=mix(.5,.25+.5*n2.g,.8); wR=w[3]*w[3]*sw; wG=w[2]*w[2]*sw; wRd=w[5]*w[5]*sw; wS=w[4]*w[4]*sw; wM=w[0]*w[0]*sw; dn=(n2.rb-.5)*.30; }
       if(fk<1.){ int a0=0,a1=1; float b0=-1.,b1=-1.,b2=0.; for(int i=0;i<8;i++){ float q=w[i]; if(q>b0){ b2=b1;b1=b0;a1=a0;b0=q;a0=i; } else if(q>b1){ b2=b1;b1=q;a1=i; } else b2=max(b2,q); } b0-=b2*.8; b1=max(b1-b2*.8,0.);
-        vec2 uv=vW.xz*.29, dx=dFdx(vW.xz)*.29,dy=dFdy(vW.xz)*.29; vec3 an=abs(gNw); if(rockW>.3){ uv=(an.x>an.z?vW.zy:vW.xy)*${G.rock}; uv=mix(vW.xz*.16,uv,step(.32,slope)); dx=vec2(length(dFdx(vW)),0.)*${G.rock}; dy=vec2(0.,length(dFdy(vW)))*${G.rock}; }
+        vec2 uv=vW.xz*.29, dx=dFdx(vW.xz)*.29,dy=dFdy(vW.xz)*.29; vec3 an=abs(gNw); if(rockW>.3){ uv=(an.x>an.z?vW.zy:vW.xy)*${G.rock}; uv=mix(vW.xz*${G.rock},uv,step(.32,slope)); dx=vec2(length(dFdx(vW)),0.)*${G.rock}; dy=vec2(0.,length(dFdy(vW)))*${G.rock}; }
         float k=texture2D(nTex,vW.xz*.021).g*7.; float ki=floor(k),kf=smoothstep(.3,.7,fract(k)); vec4 of=vec4(sin(vec2(3.,7.)*ki),sin(vec2(3.,7.)*(ki+1.)))*.73; vec2 u0=uv+(kf<.5?of.xy:of.zw); float mk=abs(kf-.5)*2.;
         vec4 h0; vec3 c0; if(mk<.98){ h0=smp(gN,uv,float(a0),dx,dy,of,kf); c0=smp(gC,uv,float(a0),dx,dy,of,kf).rgb; } else { h0=textureGrad(gN,vec3(u0,float(a0)),dx,dy); c0=textureGrad(gC,vec3(u0,float(a0)),dx,dy).rgb; }
         // from further away the blotches of one tile would show as a grid: fade them towards the average
@@ -80,7 +80,7 @@ export async function createTerrain({ R, map, world, onProgress }) {
       ${G.life}
       // moisture: dark band at the waterline, puddles in hollows of mud and tracks
       float shore=1.-smoothstep(.02,.42+.35*n1.r,y+(hgt-.5)*.12); float under=smoothstep(.0,-.12,y); float wetB=max(shore,WET*(.55+.3*n1.g))*(1.-.35*wG);
-      float pudM=(wM*.9+wRd*1.05+wS*.3+.25*(1.-wG)*WET)*smoothstep(.035,.0,slope)*step(-.02,y); gPud=smoothstep(.66,.82,pudM*(.16+cav*.9+n2.r*.70*(.72+WET*.5)+n1.r*.14+(.5-hgt)*.22)+.05*WET)*(1.-under);
+      float pudM=(wM*.9+wRd*1.05+wS*.3+.25*(1.-wG)*WET)*smoothstep(.035,.0,slope)*step(-.02,y); gPud=smoothstep(.66,.82,pudM*(.16+cav*.9+n2.r*.70*(.72+WET*.5)+n1.r*.14+(.5-hgt)*.22)+.05*WET)*(1.-under)*${G.pud};
       float damp=clamp(max(wetB,gPud)+wM*.35,0.,1.); col*=mix(vec3(1.),vec3(.50,.47,.43),damp); col=mix(col,vec3(.035,.030,.020),gPud*.55); gRough=mix(mix(.93,.80,wR),mix(.42,.30,hgt),damp*(1.-wG*.5)); gRough=mix(gRough,.05,gPud);
       // the painted outpost ring: soaks into mud, torn up by craters
       { vec4 zp=zonePaint(vW.xz,length(fwidth(vW.xz))*.7,n4,n2,texture2D(nTex,vW.xz*.83)); float zk=zp.a*(1.-.75*sc)*(1.-.45*gPud); col=mix(col,zp.rgb*mix(1.,.72+.5*hgt,1.-far),zk*.94); gRough=mix(gRough,.72,zk*.8); }

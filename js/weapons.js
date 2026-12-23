@@ -1,6 +1,7 @@
 // weapons.js: firing, projectiles in flight, hits, armour, explosions, mines.
 import { WPN } from './defs.js';
 import { clamp, lerp, wrap } from './rigmath.js';
+import { fireRay, shieldT, shieldHit, blastThrough, met } from './rays.js';
 const G = 9.8, V = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const gauss = r => (r() + r() + r() + r() - 2) * 1.22; // ~ normal, sigma .7
 
@@ -14,7 +15,7 @@ export class Arsenal {
   // ------------------------------------------------------------------ geometry helpers
   // shortest distance test between a shot segment and a unit; returns {t along segment 0..1, face, x,y,z} or null
   hitUnit(u, ax, ay, az, bx, by, bz, grow = 0) {
-    const p = u.pos;
+    if (u.hitTest) return u.hitTest(ax, ay, az, bx, by, bz, grow); const p = u.pos;
     if (u.def.kind === 'man') {
       const h = u.bodyH, r = .27 + grow, lie = h < .6; let sx = p.x, sz = p.z, sy = p.y + .15, ex = p.x, ez = p.z, ey = p.y + h - .15; if (lie) { const c = Math.cos(u.yaw), s = Math.sin(u.yaw); sx -= s * .8; sz -= c * .8; ex += s * .6; ez += c * .6; sy = p.y + .16; ey = p.y + .3; }
       const dx = bx - ax, dy = by - ay, dz = bz - az, ux = ex - sx, uy = ey - sy, uz = ez - sz, wx = ax - sx, wy = ay - sy, wz = az - sz, a = dx * dx + dy * dy + dz * dz, b = dx * ux + dy * uy + dz * uz, c = ux * ux + uy * uy + uz * uz, d = dx * wx + dy * wy + dz * wz, e = ux * wx + uy * wy + uz * wz, D = a * c - b * b;
@@ -44,7 +45,7 @@ export class Arsenal {
   shoot(u, w, m, at, err, tgt) {
     err = err || 0; const war = this.war, d = w.def, r = war.rnd, fx = war.fx, au = war.audio; let dx = at.x - m.x, dy = at.y - m.y, dz = at.z - m.z; const dist = Math.hypot(dx, dy, dz) || 1; dx /= dist; dy /= dist; dz /= dist;
     u.firedAt = war.time; u.lastShot = war.time; war.heat(u.pos, d.cal > 60 ? 6 : d.cal > 20 ? 2.5 : 1, u, tgt); war.noise(u, d.noise);
-    if (d.type === 'arc') return this.lob(u, w, m, at, err, tgt);
+    if (d.type === 'arc') return this.lob(u, w, m, at, err, tgt); if (d.type === 'ray') return fireRay(this, u, w, m, at, err, tgt);
     if (d.type === 'bomb') return this.add({ type: 'bomb', d, u, team: u.team, p: V(m.x, m.y, m.z), v: V(u.vel.x, u.vel.y, u.vel.z), tgt, view: 'bomb' });
     if (d.type === 'torp') { au.play(d.snd, m); fx.splash?.(V(m.x, 0, m.z), 1.6); return this.add({ type: 'torp', d, u, team: u.team, p: V(m.x, -1.6, m.z), v: V(dx * d.speed * .6, 0, dz * d.speed * .6), tgt, life: 34, at: V(at.x, at.y, at.z) }); }
     if (d.type === 'depth') { au.play(d.snd, m, { vol: .6 }); const T = clamp(dist / 28, .7, 2.4), jx = (r() - .5) * 14, jz = (r() - .5) * 14; return this.add({ type: 'depth', d, u, team: u.team, p: V(m.x, m.y, m.z), v: V((at.x + jx - m.x) / T, T * G / 2, (at.z + jz - m.z) / T), tgt, view: 'bomb', scale: .8 }); }
@@ -56,12 +57,12 @@ export class Arsenal {
     au.play(d.snd, m, { vol: d.snd === 'cannon' || d.snd === 'naval' ? 1.1 : 1, id: u.id, own: !!u.pilot && !u.pilot.script, rate: d.rate }); if (d.cal >= 76 && d.type === 'shell') { au.play('boom_deep', m, { vol: .55, pitch: 1.15 }); war.cam?.shake?.(m, d.cal / 110); if (u.def.kind === 'sea') war.world.vis?.water?.stir?.(m.x + dx * 9, m.z + dz * 9, 7, -.22, .5); }
     if (d.type === 'shell') { if (d.cal < 60 && (d.rate > .06 || (this.trc = (this.trc || 0) + 1) % 3 === 0)) { const h = war.world.ray(m.x, m.y, m.z, dx, dy, dz, d.range * 1.1), L = h ? h.t : d.range * 1.1; fx.tracer(m, V(m.x + dx * L, m.y + dy * L, m.z + dz * L), { team: u.team, cal: d.cal, speed: d.speed }); } const drop = d.arcs ? this.superelev(dist, d.speed) : dist / d.speed * G * .5 * .35; return this.add({ type: 'shell', d, u, team: u.team, p: V(m.x, m.y, m.z), v: V(dx * d.speed, dy * d.speed + (d.arcs ? drop * d.speed : drop), dz * d.speed), g: d.arcs ? 1 : .35, tgt, life: 3.2, tracer: d.cal < 60, t0: war.time, trail: d.cal >= 60 ? fx.trail('shell') : null }); }
     // bullets: solved at once, effects and damage arrive after the flight time
-    const R = d.range * 1.25; let ex = m.x + dx * R, ey = m.y + dy * R, ez = m.z + dz * R; const wh = war.world.ray(m.x, m.y, m.z, dx, dy, dz, R); let L = R; if (wh) { L = wh.t; ex = wh.x; ey = wh.y; ez = wh.z; } const uh = this.sweep(m.x, m.y, m.z, ex, ey, ez, u); if (uh) { L *= uh.t; ex = uh.x; ey = uh.y; ez = uh.z; } const T = L / d.speed;
+    const R = d.range * 1.25; let ex = m.x + dx * R, ey = m.y + dy * R, ez = m.z + dz * R; const wh = war.world.ray(m.x, m.y, m.z, dx, dy, dz, R); let L = R; if (wh) { L = wh.t; ex = wh.x; ey = wh.y; ez = wh.z; } let uh = this.sweep(m.x, m.y, m.z, ex, ey, ez, u), sh = null; if (uh) { L *= uh.t; ex = uh.x; ey = uh.y; ez = uh.z; } if (war.shields.length) { const q = shieldT(war, u.team, m.x, m.y, m.z, ex, ey, ez); if (q <= 1) { sh = met; uh = null; ex = m.x + (ex - m.x) * q; ey = m.y + (ey - m.y) * q; ez = m.z + (ez - m.z) * q; L *= q; } } const T = L / d.speed;
     if (d.tracer && r() < d.tracer || L > 60 && r() < .12) fx.tracer(m, V(ex, ey, ez), { team: u.team, cal: d.cal, speed: d.speed });
     if (r() < .5) fx.casing?.(V(m.x - dx * .5, m.y, m.z - dz * .5), V(-dz * 1.6, 1.6, dx * 1.6), d.cal);
     this.after(T, () => {
       const p = V(ex, ey, ez); this.suppress(m, p, u, (d.sup || 1) * (d.cal > 10 ? 1.6 : 1));
-      if (uh) { const flesh = uh.u.def.kind === 'man'; fx.impact(flesh ? 'flesh' : 'metal', p, V(-dx, -dy, -dz), d.cal); if (!flesh) au.play('impact_metal', p, { vol: .6 }); const fall = clamp(1.15 - L / d.range * .45, .6, 1); this.damage(uh.u, { dmg: d.dmg * fall * (.75 + r() * .5), pen: d.pen, by: u, w: d, dir, face: uh.face, at: p, up: uh.up, low: uh.low, side: uh.side }); }
+      if (sh) shieldHit(war, sh, ex, ey, ez, d.dmg * (.6 + d.pen * .04), u); else if (uh) { const flesh = uh.u.def.kind === 'man'; fx.impact(flesh ? 'flesh' : 'metal', p, V(-dx, -dy, -dz), d.cal); if (!flesh) au.play('impact_metal', p, { vol: .6 }); const fall = clamp(1.15 - L / d.range * .45, .6, 1); this.damage(uh.u, { dmg: d.dmg * fall * (.75 + r() * .5), pen: d.pen, by: u, w: d, dir, face: uh.face, at: p, up: uh.up, low: uh.low, side: uh.side }); }
       else if (wh) this.scenery(wh, p, d);
     });
   }
@@ -110,6 +111,7 @@ export class Arsenal {
   move(p, dt) {
     const a = p.p, v = p.v, W = this.war.world, nx = a.x + v.x * dt, ny = a.y + v.y * dt, nz = a.z + v.z * dt, L = Math.hypot(v.x, v.y, v.z) * dt || 1e-6; let h = null, T = 1; const r = W.ray(a.x, a.y, a.z, v.x * dt / L, v.y * dt / L, v.z * dt / L, L); if (r) T = r.t / L;
     const u = this.sweep(a.x, a.y, a.z, a.x + (nx - a.x) * T, a.y + (ny - a.y) * T, a.z + (nz - a.z) * T, p.t < .35 ? p.u : null); if (u && !(p.t < .5 && u.u.team === p.team && u.u !== p.tgt)) h = { u: u.u, x: u.x, y: u.y, z: u.z, hit: u }; else if (r) h = { x: r.x, y: r.y, z: r.z, wh: r };
+    if (this.war.shields.length) { const q = shieldT(this.war, p.team, a.x, a.y, a.z, h ? h.x : nx, h ? h.y : ny, h ? h.z : nz); if (q <= 1) { const s = met, d = p.d, x = a.x + ((h ? h.x : nx) - a.x) * q, y = a.y + ((h ? h.y : ny) - a.y) * q, z = a.z + ((h ? h.z : nz) - a.z) * q; a.x = x; a.y = y; a.z = z; shieldHit(this.war, s, x, y, z, (d.dmg || 0) * .75 + (d.blast ? d.blast[1] * .5 : 0), p.u); if (d.blast) { this.wh = null; this.explode(V(x, y, z), d, p.u, s.u, 'air', p.team); } return { shield: s, x, y, z }; } }
     if (!h) { a.x = nx; a.y = ny; a.z = nz; return null; } a.x = h.x; a.y = h.y; a.z = h.z; this.boom(p, V(h.x, h.y, h.z), h.u, h.hit, h.wh); return h;
   }
   guide(p, dt) {
@@ -147,13 +149,13 @@ export class Arsenal {
   splash(at, R, D, pen, by, skip, d) {
     const war = this.war, W = war.world, list = []; war.grid.each(at.x, at.z, R * 3 + 6, u => list.push(u)); for (const u of war.big) if (!list.includes(u) && Math.hypot(u.pos.x - at.x, u.pos.z - at.z) < R + u.def.size[1]) list.push(u);
     for (const u of list) { if (u.inside || !u.alive) continue; const man = u.def.kind === 'man', cy = u.pos.y + (man ? u.bodyH * .5 : u.def.h * .5), dx = u.pos.x - at.x, dy = cy - at.y, dz = u.pos.z - at.z; let q = Math.hypot(dx, dy, dz) - (man ? .3 : Math.min(u.def.size[0], u.def.size[1]) * .9); q = Math.max(0, q);
-      if (man && q < R * 3) { u.supp = Math.min(1.6, u.supp + clamp(1.5 - q / R * .5, 0, 1.2)); u.lastNear = war.time; if (by && by.team !== u.team) war.hear(u, by, .2); } if (u === skip || q > R) continue; const f = 1 - q / R; let k = D * f * f * (.75 + war.rnd() * .5); if (by && by.team === u.team && by !== u) k *= .55;
+      if (man && q < R * 3) { u.supp = Math.min(1.6, u.supp + clamp(1.5 - q / R * .5, 0, 1.2)); u.lastNear = war.time; if (by && by.team !== u.team) war.hear(u, by, .2); } if (u === skip || q > R) continue; const f = 1 - q / R; let k = D * f * f * (.75 + war.rnd() * .5); if (by && by.team === u.team && by !== u) k *= .55; if (war.shields.length) { k *= blastThrough(war, u.team, at, u.pos.x, cy, u.pos.z); if (k < .5) continue; }
       if (man) { const s = W.los(at.x, at.y + .5, at.z, u.pos.x, u.pos.y + Math.min(1.1, u.bodyH * .7), u.pos.z); k *= s < .25 ? .16 : .5 + s * .5; if (u.bodyH < .6) k *= .55; const L = Math.hypot(dx, dz) || 1; this.damage(u, { dmg: k, pen: 0, by, w: d, dir: V(dx / L, .35, dz / L), at, blast: f * clamp((d.power || 1) / 2, .5, 3) }); }
       else { const side = pen * (q < .4 ? 1 : f * .8); this.damage(u, { dmg: k * 1.2, pen: side, by, w: d, dir: V(dx, dy, dz), at, face: dy < -1 && u.def.kind === 'veh' ? 'top' : 'side', low: true, splash: true }); } }
   }
   // ------------------------------------------------------------------ damage model
   damage(u, h) {
-    const war = this.war; if (!u.alive || u.inside) return; const def = u.def, r = war.rnd; { const md = war.mods[u.team], f = (u.pilot && !u.pilot.script ? .55 : 1) * (md && def.id !== 'hq' ? (def.kind === 'man' ? md.armor : md.plate) ?? 1 : 1) * (h.by && h.by.team !== u.team ? war.mods[h.by.team]?.dmg || 1 : 1); if (f !== 1) h = { ...h, dmg: h.dmg * f }; } if (h.by && h.by.team !== u.team) { u.lastHit = war.time; u.lastHitBy = h.by; war.hear(u, h.by, .6); }
+    const war = this.war; if (!u.alive || u.inside) return; if (u.takeHit && u.takeHit(h)) return; const def = u.def, r = war.rnd; if (def.tough || u.marked > war.time) h = { ...h, dmg: h.dmg * (def.tough || 1) * (u.marked > war.time ? 1.3 : 1) }; { const md = war.mods[u.team], f = (u.pilot && !u.pilot.script ? .55 : 1) * (md && def.id !== 'hq' ? (def.kind === 'man' ? md.armor : md.plate) ?? 1 : 1) * (h.by && h.by.team !== u.team ? war.mods[h.by.team]?.dmg || 1 : 1); if (f !== 1) h = { ...h, dmg: h.dmg * f }; } if (h.by && h.by.team !== u.team) { u.lastHit = war.time; u.lastHitBy = h.by; war.hear(u, h.by, .6); }
     if (def.kind === 'man') {
       let k = h.dmg * (h.by && h.by !== u && h.by.team === u.team && !h.blast ? .3 : 1); const head = h.up > .86 && r() < .6 && !h.blast; if (head) k *= 2.4; else if (h.up !== undefined && h.up < .42) k *= .7; if (u.down) k *= .6; u.hp -= k; u.supp = Math.min(1.5, u.supp + .5); war.fx.blood?.(h.at || u.pos, h.dir || V(0, 1, 0), clamp(k / 45, .5, 1.6)); war.audio.play('hit_body', h.at || u.pos, { vol: clamp(.6 + k / 90, .6, 1.2) }); u.flinch(h, k); war.emit('hit', { unit: u, by: h.by, amount: k });
       if (u.hp <= 0) { const over = -u.hp; if (!u.down && !head && over < (h.blast ? 60 : 55) && r() < (h.blast ? .5 : .74)) u.goDown(h); else this.kill(u, h); } else if (h.blast > .55 && !u.down) u.knock(h); else if (r() < .55) war.audio.play('pain', u.pos, { vol: .8 }); return;

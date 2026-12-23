@@ -137,6 +137,7 @@ const COLOR = `
     if(abs(vMat.a-.102)<.02){ float e=normalize(vObjN+vec3(0.,.04,0.)).z; vec3 ir=mix(vec3(.055,.030,.014),vec3(.035,.060,.075),step(.72,fract(uSeed*3.7))); base=mix(vec3(.30,.27,.25)*ss(.1,.75,e),ir*(1.3-ss(.90,.985,e)*.7),ss(.872,.890,e)); base=mix(base,vec3(.004),ss(.972,.980,e)); base/=uGain; }
     if(abs(vMat.a-.2)<.02){ float tn=fract(uSeed*5.13); base*=mix(vec3(.30,.215,.17),vec3(.80,.76,.72),ss(.0,.55,tn))*(1.-.45*ss(.52,.75,big.b*.6+gDet.r*.4)); }
     if(abs(vMat.a-.149)<.02){ gStow=1.; base=vTint.rgb*vTint.rgb*(.85+.3*big.b); }
+    if(vMat.a>.47&&vMat.a<.53) base=uTeam*.8/uGain; // painted in the colour of the side
     base*=mix(vec3(1.),uTint,cloth); base*=mix(vec3(1.),uGear,gear);
   #else
     if(vMat.a>.125&&vMat.a<.175){ gStow=1.; base=vTint.rgb*vTint.rgb/uGain*(.55+.75*big.r+.25*gDet.b)*uVar; } else if(vMat.a>.47&&vMat.a<.53){ gStow=1.; base=uTeam*.8/uGain; }

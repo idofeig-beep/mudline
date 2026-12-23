@@ -1,4 +1,5 @@
 // Navigation (weighted A* on a 4 m grid, one cost layer per movement kind), reachable regions, and cover search.
+import { MAP } from './maps.js';
 export const NC = 4, NN = 480, NO = -960;                       // 480 x 480 cells over [-960,960): ships may circle outside the playable square
 const KINDS = ['foot', 'wheel', 'track', 'amphib', 'boat', 'ship', 'swim']; // swim: soldiers, who walk where they can and swim where they must
 const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
@@ -106,7 +107,7 @@ export function createCover(map, solids, nav) {
   function find(x, z, radius, tx, tz, { kind = 'foot', max = 8 } = {}) {
     const out = [], eye = map.height(tx, tz) + (kind === 'foot' ? 1.6 : 2.3), veh = kind === 'vehicle', cr = veh ? 2.6 : .34;
     const test = (px, pz, h, type, id, q) => {
-      const d = Math.hypot(px - x, pz - z); if (d > radius) return; const y = map.height(px, pz); if (y < (veh ? -.8 : -.45) || !nav.ok(veh ? 'track' : 'foot', px, pz) || (!veh && !free(px, pz, cr, y))) return;
+      const d = Math.hypot(px - x, pz - z); if (d > radius) return; const y = map.height(px, pz); if (y < (veh ? -.8 : -.45) || !(nav.ok(veh ? 'track' : 'foot', px, pz) || (MAP.strict && !veh && nav.nearest('foot', px, pz, 4))) || (!veh && !free(px, pz, cr, y))) return;
       let vx = tx - px, vz = tz - pz; const L = Math.hypot(vx, vz) || 1; vx /= L; vz /= L;
       let s = q + .35 * (1 - d / radius) + (L < 25 ? -.25 : 0) + (y < 0 ? -.12 : 0); out.push({ x: px, z: pz, type, nx: vx, nz: vz, score: s, id, h });
     };

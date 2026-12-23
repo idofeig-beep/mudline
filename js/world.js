@@ -85,7 +85,7 @@ export async function createWorld({ R, onProgress = () => {} }) {
   world.water = (x, z) => vis.water.height(x, z);
 
   // ------------------------------------------------------------------ outposts
-  world.outposts = OUTPOSTS.map(([id, name, x, z, r]) => { const y = world.ground(x, z), o = { id, name, x, z, r, y, owner: null, progress: 0, color: null, setOwner(team, css) { o.owner = team; o.color = css; o.progress = team == null ? 0 : 1; vis.props.flag(o, css, team == null ? 0 : 1); }, setProgress(p, team, css) { o.progress = p; vis.props.flag(o, css, p, team); } }; solids.add({ t: 'cyl', x, z, r: .12, y0: y - .5, y1: y + 9, kind: 'prop', obj: o, cov: 0 }); vis.props.addFlag(o); return o; });
+  world.outposts = OUTPOSTS.map(([id, name, x, z, r]) => { const y = world.ground(x, z), o = { id, name, x, z, r, y, owner: null, progress: 0, color: null, setOwner(team, css) { o.owner = team; o.color = css; o.progress = team == null ? 0 : 1; vis.props.flag(o, css, team == null ? 0 : 1); }, setProgress(p, team, css) { o.progress = p; vis.props.flag(o, css, p, team); } }; { const s = solids.add({ t: 'cyl', x, z, r: .12, y0: y - .5, y1: y + 9, kind: 'prop', obj: o, cov: 0 }); (world.poles ||= []).push([s, s.y1]); } vis.props.addFlag(o); return o; });
 
   // ------------------------------------------------------------------ destruction
   const dead = new Set();
@@ -108,7 +108,7 @@ export async function createWorld({ R, onProgress = () => {} }) {
     if (b.kind === 'tower' || power < 1.2) return; const F = vis.props.frac, dir = Math.abs(last.x - x) + Math.abs(last.y - y) + Math.abs(last.z - z) < 1.2 && world.time - last.t < .2 ? { dx: last.dx, dy: last.dy, dz: last.dz } : { dx: null }; const kind = power >= 7 ? 'big' : radius < 2.7 && power >= 2.5 ? 'ap' : radius < 4.2 ? 'heat' : 'he', rh = (kind === 'big' ? .9 + .27 * power : kind === 'ap' ? .36 : kind === 'heat' ? .5 + .1 * power : .5 + .2 * power) * (.88 + Math.random() * .24); if (d > rh * 1.25) return; if (kind === 'big') dir.dx = null;
     F.hit(b, { x, y, z, ...dir, rh, kind, exit: kind === 'ap' ? .72 : kind === 'he' ? rh * .95 : 0 }); }
   // where there is fighting, the houses around are cut into pieces in advance, a little every frame
-  let nearT = 0; const fight = (x, z) => { if (world.time - nearT < .4) return; nearT = world.time; for (const b of world.buildings) if (!b.frac && b.alive && Math.abs(b.x - x) < 75 && Math.abs(b.z - z) < 75) { vis.props.frac.prepare(b); break; } };
+  let nearT = 0; const fight = (x, z) => { if (world.time - nearT < .4) return; nearT = world.time; if (MAP.strict) { let q = null, d = 40; for (const b of world.buildings) if (!b.frac && b.alive) { const e = Math.hypot(b.x - x, b.z - z) - b.r; if (e < d) { d = e; q = b; } } if (q) vis.props.frac.prepare(q); return; } for (const b of world.buildings) if (!b.frac && b.alive && Math.abs(b.x - x) < 75 && Math.abs(b.z - z) < 75) { vis.props.frac.prepare(b); break; } };
   const obb = (e, hx, hz, x, z) => { const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = x - e.x, dz = z - e.z, u = Math.abs(dx * c - dz * s) - hx, v = Math.abs(dx * s + dz * c) - hz; return Math.hypot(Math.max(u, 0), Math.max(v, 0)); };
   let craterId = 1;
   world.blast = (x, y, z, radius, power) => { fight(x, z);
