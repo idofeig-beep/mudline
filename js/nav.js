@@ -1,0 +1,124 @@
+// Navigation (weighted A* on a 4 m grid, one cost layer per movement kind), reachable regions, and cover search.
+export const NC = 4, NN = 480, NO = -960;                       // 480 x 480 cells over [-960,960): ships may circle outside the playable square
+const KINDS = ['foot', 'wheel', 'track', 'amphib', 'boat', 'ship'];
+const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
+
+export function createNav(map, solids, world) {
+  const N = NN * NN, cost = {}, reg = {}, regOK = {}; for (const k of KINDS) { cost[k] = new Float32Array(N); reg[k] = new Int32Array(N); regOK[k] = false; }
+  const hgt = new Float32Array(N), slp = new Float32Array(N), wet5 = new Uint8Array(N), clear5 = new Float32Array(N), deck = new Int8Array(N);  // deck: bridge index+1, -1 = beside a deck
+  const g = new Float32Array(N), from = new Int32Array(N), stamp = new Uint32Array(N), closed = new Uint32Array(N); let gen = 0, version = 0;
+  const heapN = new Int32Array(N * 2), heapF = new Float32Array(N * 2); let hl = 0;
+  const push = (n, f) => { let i = hl++; while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapF[i] = heapF[p]; heapN[i] = heapN[p]; i = p; } heapF[i] = f; heapN[i] = n; };
+  const pop = () => { const r = heapN[0]; hl--; if (hl > 0) { const f = heapF[hl], n = heapN[hl]; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= hl) break; if (c + 1 < hl && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= f) break; heapF[i] = heapF[c]; heapN[i] = heapN[c]; i = c; } heapF[i] = f; heapN[i] = n; } return r; };
+  const ci = x => Math.min(NN - 1, Math.max(0, (x - NO) / NC | 0)), cell = (x, z) => ci(z) * NN + ci(x), cx = c => (c % NN) * NC + NO + NC / 2, cz = c => (c / NN | 0) * NC + NO + NC / 2;
+
+  function buildCell(c) {
+    const x = cx(c), z = cz(c); let mn = 1e9, mx = -1e9, av = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const h = map.height(x + i * 2, z + j * 2); av += h; if (h < mn) mn = h; if (h > mx) mx = h; }
+    av /= 9; hgt[c] = av; const s = slp[c] = (mx - mn) / 5; wet5[c] = av < -5 ? 1 : 0; const d = -av, road = map.mask(2, x, z), dk = deck[c];
+    // obstacles
+    let trunks = 0, big = 0, hard = 0, foot = 0;
+    solids.near(x, z, 4.2, o => {
+      if (o.y1 < av + .35 || o.y0 > av + 2.2) return; const dx = x - o.x, dz = z - o.z; let e;
+      if (o.t === 'cyl') e = Math.hypot(dx, dz) - o.r; else { const u = Math.abs(dx * o.c - dz * o.s) - o.hx, v = Math.abs(dx * o.s + dz * o.c) - o.hz; e = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); }
+      if (o.soft) { if (e < 2.4) trunks++; } else { if (e < 2.0) hard++; if (e < 3.4) big++; if (e < .35) foot++; }
+    });
+    let f = 0, w = 0, t = 0, a = 0, b = 0, sh = 0;
+    if (dk > 0) { f = 1; w = 1; t = 1; }
+    else {
+      if (dk < 0) { f = w = t = 0; }
+      else {
+        if (d < 1.0 && s < 1.05 && !foot) f = (d > .12 ? 1.5 + d * 1.6 : 1) + s * 1.5 + hard * .12 - road * .15;
+        const mud = d > .05 ? 1 : 0;
+        if (d < .75 && s < .42 && !hard) w = (1.5 - road * .62) + mud * 1.6 + s * 3 + trunks * 1.3 + big * .5;
+        if (d < 1.15 && s < .62 && !hard) t = (1.25 - road * .4) + mud * .8 + s * 2 + trunks * .7 + big * .4;
+      }
+      if (!hard && s < .6) a = d > .8 ? 1.5 : (1.25 - road * .3) + s * 2 + trunks * .7 + big * .4;
+    }
+    if (dk > 0 && d > .8) a = 1.6;
+    if (d > 1.0 && !hard) b = 1 + (d < 1.8 ? 1.2 : 0) + big * .5;
+    cost.foot[c] = f; cost.wheel[c] = w; cost.track[c] = t; cost.amphib[c] = a; cost.boat[c] = b;
+  }
+  function buildShips() { // distance to water shallower than 5 m
+    const D = clear5, big = 1e6; for (let c = 0; c < N; c++) D[c] = wet5[c] && deck[c] === 0 ? big : 0;
+    for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const c = j * NN + i; if (!D[c]) continue; let m = D[c]; if (i) m = Math.min(m, D[c - 1] + 1); if (j) { m = Math.min(m, D[c - NN] + 1); if (i) m = Math.min(m, D[c - NN - 1] + 1.414); if (i < NN - 1) m = Math.min(m, D[c - NN + 1] + 1.414); } D[c] = m; }
+    for (let j = NN - 1; j >= 0; j--) for (let i = NN - 1; i >= 0; i--) { const c = j * NN + i; if (!D[c]) continue; let m = D[c]; if (i < NN - 1) m = Math.min(m, D[c + 1] + 1); if (j < NN - 1) { m = Math.min(m, D[c + NN] + 1); if (i < NN - 1) m = Math.min(m, D[c + NN + 1] + 1.414); if (i) m = Math.min(m, D[c + NN - 1] + 1.414); } D[c] = m; const e = m * NC; cost.ship[c] = e < 18 ? 0 : 1 + Math.max(0, 44 - e) * .07; }
+    for (let c = 0; c < N; c++) if (!D[c]) cost.ship[c] = 0;
+  }
+  function markDecks() {
+    deck.fill(0); world.bridges.forEach((b, n) => {
+      const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; const R = L / 2 + 14, mx = (b.ax + b.bx) / 2, mz = (b.az + b.bz) / 2;
+      for (let j = ci(mz - R); j <= ci(mz + R); j++) for (let i = ci(mx - R); i <= ci(mx + R); i++) { const c = j * NN + i, px = cx(c) - b.ax, pz = cz(c) - b.az, u = px * ux + pz * uz, v = Math.abs(px * uz - pz * ux); if (u > -2 && u < L + 2 && v < 3.1) { if (b.alive) deck[c] = n + 1; } else if (u > 3 && u < L - 3 && v < 11) { if (!deck[c]) deck[c] = -1; } }
+    });
+  }
+  function build() { markDecks(); for (let c = 0; c < N; c++) buildCell(c); buildShips(); for (const k of KINDS) { regOK[k] = false; stale[k] = false; } version++; }
+  const stale = {}, now = () => performance.now(); let lastFlood = -1e9;
+  /** call after terrain/solids changed inside a circle */
+  function refresh(x, z, r) { let changed = false; for (let j = ci(z - r - 4); j <= ci(z + r + 4); j++) for (let i = ci(x - r - 4); i <= ci(x + r + 4); i++) { const c = j * NN + i; for (let q = 0; q < KINDS.length; q++) was[q] = cost[KINDS[q]][c] > 0; buildCell(c); for (let q = 0; q < KINDS.length; q++) { const k = KINDS[q], on = cost[k][c] > 0; if (on === was[q]) continue; changed = true; if (!regOK[k]) continue; stale[k] = true; const R = reg[k]; if (!on) R[c] = 0; else for (let d = 0; d < 4; d++) { const a = i + DI[d], b = j + DJ[d]; if (a >= 0 && b >= 0 && a < NN && b < NN && R[b * NN + a]) { R[c] = R[b * NN + a]; break; } } } } if (changed) version++; }
+  const was = []; // regions stay in use while slightly out of date; one kind is flooded again at most every 3 s
+  function regReady(k) { if (!regOK[k]) { regions(k); return; } }
+  function bridgeChanged(only) { for (const k of KINDS) stale[k] = true; job = null; lastFlood = -1e9; version++; markDecks(); for (const b of world.bridges) { if (only && b !== only) continue; const x = (b.ax + b.bx) / 2, z = (b.az + b.bz) / 2; refresh(x, z, Math.hypot(b.bx - b.ax, b.bz - b.az) / 2 + 12); } buildShips(); }
+  const stackA = new Int32Array(N);
+  function* flood(k, R) { // no corner cutting; pauses every few thousand cells
+    const C = cost[k]; R.fill(0); let id = 0, w = 0;
+    for (let s = 0; s < N; s++) { if (!C[s] || R[s]) continue; id++; let n = 0; stackA[n++] = s; R[s] = id; while (n) { if (++w > 5000) { w = 0; yield; } const c = stackA[--n], i = c % NN, j = c / NN | 0; for (let q = 0; q < 8; q++) { const a = i + DI[q], b = j + DJ[q]; if (a < 0 || b < 0 || a >= NN || b >= NN) continue; const e = b * NN + a; if (!C[e] || R[e]) continue; if (q > 3 && (!C[j * NN + a] || !C[b * NN + i])) continue; R[e] = id; stackA[n++] = e; } } }
+  }
+  let job = null, spare = new reg.foot.constructor(N);
+  function regions(k) { if (job) job = null; for (const _ of flood(k, reg[k])); regOK[k] = true; stale[k] = false; lastFlood = now(); }
+  /** called every frame: brings one out-of-date region map up to date, a slice at a time (about 0.4 ms) */
+  function tick() { if (!job) { if (now() - lastFlood < 1500) return; const k = KINDS.find(q => stale[q] && regOK[q]); if (!k) return; stale[k] = false; job = { k, it: flood(k, spare) }; } if (job.it.next().done) { const k = job.k, o = reg[k]; reg[k] = spare; spare = o; job = null; lastFlood = now(); if (stale[k]) return; } }
+  const ok = (k, x, z) => Math.abs(x) < 958 && Math.abs(z) < 958 && cost[k][cell(x, z)] > 0;
+  const region = (k, x, z) => { regReady(k); return reg[k][cell(x, z)]; };
+  function nearest(k, x, z, maxR = 40, wantReg = 0) { const C = cost[k]; if (wantReg) regReady(k); const c0 = cell(x, z); if (C[c0] && (!wantReg || reg[k][c0] === wantReg)) return { x, z }; const I = ci(x), J = ci(z), M = Math.ceil(maxR / NC); let best = 1e9, bc = -1;
+    for (let r = 1; r <= M; r++) { for (let j = J - r; j <= J + r; j++) { if (j < 0 || j >= NN) continue; const st = Math.abs(j - J) === r ? 1 : 2 * r; for (let i = I - r; i <= I + r; i += st) { if (i < 0 || i >= NN) continue; const c = j * NN + i; if (!C[c] || (wantReg && reg[k][c] !== wantReg)) continue; const d = (i - I) ** 2 + (j - J) ** 2; if (d < best) { best = d; bc = c; } } } if (bc >= 0 && r * r > best) break; } return bc < 0 ? null : { x: cx(bc), z: cz(bc) }; }
+  const extra = new Float32Array(N), exStamp = new Uint32Array(N); const cache = new Map();
+  function segCost(C, x0, z0, x1, z1) { // sum of cost along a straight line, 0 when blocked
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 1.6)); let s = 0; for (let i = 0; i <= n; i++) { const t = i / n, c = C[cell(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)]; if (!c) return 0; s += c; } return s / (n + 1) * L; }
+  function path(kind, x0, z0, x1, z1, { avoid = null, maxNodes = 60000 } = {}) {
+    const C = cost[kind]; regReady(kind); const a = nearest(kind, x0, z0, 28); if (!a) return null; const R = reg[kind][cell(a.x, a.z)], b = nearest(kind, x1, z1, 36, R); if (!b) return null;
+    const S = cell(a.x, a.z), T = cell(b.x, b.z), key = avoid && avoid.length ? null : kind + S + '_' + T + '_' + version; if (key && cache.has(key)) { const p = cache.get(key); return p.map(q => ({ x: q.x, z: q.z })); }
+    gen++; if (avoid) for (const v of avoid) { const r = v.r; for (let j = ci(v.z - r); j <= ci(v.z + r); j++) for (let i = ci(v.x - r); i <= ci(v.x + r); i++) { const c = j * NN + i, d = Math.hypot(cx(c) - v.x, cz(c) - v.z); if (d < r + 2) { if (exStamp[c] !== gen) { exStamp[c] = gen; extra[c] = 0; } extra[c] += (v.cost ?? 4) * (1 - d / (r + 2) * .6); } } }
+    const ti = T % NN, tj = T / NN | 0, far = Math.hypot(ti - S % NN, tj - (S / NN | 0)), W = (1.12 + .33 * Math.min(1, Math.max(0, far - 30) / 90)) * (kind === 'wheel' || kind === 'track' ? .92 : 1), H = c => { const i = Math.abs(c % NN - ti), j = Math.abs((c / NN | 0) - tj); return W * (i > j ? i + .4142 * j : j + .4142 * i); };
+    hl = 0; g[S] = 0; from[S] = -1; stamp[S] = gen; push(S, H(S)); let n = 0, found = false;
+    while (hl) { const c = pop(); if (closed[c] === gen) continue; closed[c] = gen; if (c === T) { found = true; break; } if (++n > maxNodes) break; const i = c % NN, j = c / NN | 0, gc = g[c];
+      for (let q = 0; q < 8; q++) { const p = i + DI[q], o = j + DJ[q]; if (p < 0 || o < 0 || p >= NN || o >= NN) continue; const e = o * NN + p, ce = C[e]; if (!ce || closed[e] === gen) continue; if (q > 3 && (!C[j * NN + p] || !C[o * NN + i])) continue; const ng = gc + DL[q] * (.5 * (C[c] + ce) + (exStamp[e] === gen ? extra[e] : 0)); if (stamp[e] !== gen || ng < g[e]) { stamp[e] = gen; g[e] = ng; from[e] = c; push(e, ng + H(e)); } } }
+    if (!found) return null;
+    const pts = []; for (let c = T; c >= 0; c = from[c]) pts.push(c); pts.reverse();
+    // string pulling, never making the route more expensive; keep bridge crossings on the centre line
+    const P = pts.map(c => ({ x: cx(c), z: cz(c), d: kind === 'foot' || kind === 'wheel' || kind === 'track' ? Math.max(0, deck[c]) : 0, g: g[c] * NC })); P[0].x = a.x; P[0].z = a.z; P[P.length - 1].x = b.x; P[P.length - 1].z = b.z;
+    const Q = []; for (let i = 0; i < P.length; i++) { const d = P[i].d; if (d) { let e = i; while (e + 1 < P.length && P[e + 1].d === d) e++; const br = world.bridges[d - 1]; const ends = i > 0 || e < P.length - 1; if (ends) { const L = Math.hypot(br.bx - br.ax, br.bz - br.az), ux = (br.bx - br.ax) / L, uz = (br.bz - br.az) / L, pr = q => Math.max(0, Math.min(L, (q.x - br.ax) * ux + (q.z - br.az) * uz)), s0 = pr(P[i]), s1 = pr(P[e]); Q.push({ x: br.ax + ux * s0, z: br.az + uz * s0, g: P[i].g, pin: 1 }, { x: br.ax + ux * s1, z: br.az + uz * s1, g: P[e].g, pin: 1 }); i = e; continue; } } Q.push(P[i]); }
+    const o = []; let i = 0; while (i < Q.length - 1) { let k = i + 1; for (let s = i + 2; s < Q.length && s < i + 26; s++) { if (Q[s - 1].pin && s - 1 > i) break; if (avoid && s > i + 6) break; const sc = segCost(C, Q[i].x, Q[i].z, Q[s].x, Q[s].z); if (sc && sc <= (Q[s].g - Q[i].g) * 1.03 + .6) k = s; } i = k; o.push({ x: Q[i].x, z: Q[i].z }); }
+    if (!o.length) o.push({ x: b.x, z: b.z });
+    if (key) { if (cache.size > 400) cache.clear(); cache.set(key, o); return o.map(q => ({ x: q.x, z: q.z })); } return o;
+  }
+  return { tick, path, ok, nearest, region, build, refresh, bridgeChanged, cost, kinds: KINDS, cell, get version() { return version; }, get nodes() { return gen; } };
+}
+
+export function createCover(map, solids, nav) {
+  const craters = map.craters; let uid = 1; const tmp = { x: 0, z: 0 };
+  const free = (x, z, r, y) => { let okk = true; solids.near(x, z, r + .5, s => { if (!okk || s.y1 < y + .4 || s.y0 > y + 1.6) return; const dx = x - s.x, dz = z - s.z; if (s.t === 'cyl') { if (dx * dx + dz * dz < (s.r + r) ** 2) okk = false; } else { const u = Math.abs(dx * s.c - dz * s.s) - s.hx, v = Math.abs(dx * s.s + dz * s.c) - s.hz; if (Math.hypot(Math.max(u, 0), Math.max(v, 0)) < r && (u < r && v < r)) okk = false; } }); return okk; };
+  function find(x, z, radius, tx, tz, { kind = 'foot', max = 8 } = {}) {
+    const out = [], eye = map.height(tx, tz) + (kind === 'foot' ? 1.6 : 2.3), veh = kind === 'vehicle', cr = veh ? 2.6 : .34;
+    const test = (px, pz, h, type, id, q) => {
+      const d = Math.hypot(px - x, pz - z); if (d > radius) return; const y = map.height(px, pz); if (y < (veh ? -.8 : -.45) || !nav.ok(veh ? 'track' : 'foot', px, pz) || (!veh && !free(px, pz, cr, y))) return;
+      let vx = tx - px, vz = tz - pz; const L = Math.hypot(vx, vz) || 1; vx /= L; vz /= L;
+      let s = q + .35 * (1 - d / radius) + (L < 25 ? -.25 : 0) + (y < 0 ? -.12 : 0); out.push({ x: px, z: pz, type, nx: vx, nz: vz, score: s, id, h });
+    };
+    const near = []; solids.near(x, z, radius, s => { if (s.cov) near.push(s); });
+    near.forEach(s => {
+      const h = s.cov; if (!h || (veh && h < 1.5)) return; const gy = map.height(s.x, s.z), top = Math.min(s.y1 - gy, h); if (top < .45) return;
+      let dx = s.x - tx, dz = s.z - tz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; const type = top < .85 ? 'prone' : top < 1.45 ? 'low' : 'high', q = type === 'low' ? .62 : type === 'high' ? .52 : .34;
+      if (s.t === 'cyl') { if (veh && s.r < 1.6) return; const r = s.r + (veh ? 3.6 : .5); test(s.x + dx * r, s.z + dz * r, top, type, s.id || (s.id = uid++), q + Math.min(.25, s.r * .3)); return; }
+      const du = dx * s.c - dz * s.s, dv = dx * s.s + dz * s.c, along = Math.abs(dv) * s.hx > Math.abs(du) * s.hz * .8 || s.hx > s.hz * 3 ? 0 : 1, gap = veh ? 3.4 : .5; if (veh && Math.max(s.hx, s.hz) < 2) return;
+      const id = (s.id || (s.id = uid++)) * 64, half = along ? s.hz : s.hx, side = along ? Math.sign(du || 1) * (s.hx + gap) : Math.sign(dv || 1) * (s.hz + gap), step = type === 'high' ? Math.max(.1, half - .35) : 1.6; let k = 0;
+      for (let e = -half + .35; e <= half - .3 + 1e-3; e += Math.max(step * (type === 'high' ? 2 : 1), .8)) { const u = along ? side : e, v = along ? e : side; test(s.x + u * s.c + v * s.s, s.z - u * s.s + v * s.c, top, type, id + k++, q + .18); if (k > 9) break; }
+    });
+    if (!veh) for (const c of craters) { const d = Math.hypot(c.x - x, c.z - z); if (d > radius || c.r < 1.5) continue; let dx = tx - c.x, dz = tz - c.z; const L = Math.hypot(dx, dz) || 1; test(c.x + dx / L * c.r * .5, c.z + dz / L * c.r * .5, .8, 'prone', 1e6 + c.id, .45 + Math.min(.15, c.r * .03)); }
+    // folds in the ground: hull-down for vehicles, reverse slope for men
+    for (let k = 0; k < 18; k++) { const a = k * 2.399963 + 1, r = radius * Math.sqrt((k + .5) / 18), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, y = map.height(px, pz); if (y < .1) continue; const lo = veh ? 1.1 : .5, hi = veh ? 2.4 : 1.6; if (terr(px, y + lo, pz) && !terr(px, y + hi, pz)) test(px, pz, lo, veh ? 'low' : 'prone', 2e6 + (Math.round(px / 3) * 4096 + Math.round(pz / 3)), veh ? .7 : .4); }
+    function terr(px, y, pz) { const dx = tx - px, dz = tz - pz, L = Math.hypot(dx, dz); for (let d = 1.5; d < L - 1; d += Math.max(2.5, L / 60)) { const t = d / L; if (y + (eye - y) * t < map.height(px + dx * t, pz + dz * t)) return true; } return false; }
+    out.sort((a, b) => b.score - a.score); const res = []; // verify the best ones really break the line of sight
+    for (const c of out) { if (res.length >= max) break; const y = map.height(c.x, c.z), hy = c.type === 'prone' ? .3 : c.type === 'low' ? .8 : 1.1; if (c.id < 2e6 && solids.los(tx, eye, tz, c.x, y + (veh ? .8 : hy), c.z) > .35) continue; res.push(c); } return res;
+  }
+  function add({ x, z, r, h, yaw, hx, hz, y }) { const g = y ?? map.height(x, z), s = solids.add(hx ? { t: 'box', x, z, hx, hz, yaw: yaw || 0, y0: g - .5, y1: g + h, kind: 'prop', cov: h } : { t: 'cyl', x, z, r, y0: g - .5, y1: g + h, kind: 'prop', cov: h }); nav.refresh(x, z, (r || Math.hypot(hx, hz)) + 3); let on = true; return { solid: s, remove() { if (on) { on = false; solids.remove(s); nav.refresh(x, z, (r || Math.hypot(hx, hz)) + 3); } } }; }
+  return { find, add };
+}

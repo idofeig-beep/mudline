@@ -1,0 +1,80 @@
+// people.js: turns the rig + model files into renderable soldiers (used by war.js and the test pages)
+import * as T from 'three';
+import * as MD from './models.js';
+import { getBody, freeBody } from './bodies.js';
+import { breathe } from './work.js';
+import { Rig, Gait, SoldierAnim, buildPoses, WEAPONS, P } from './soldier.js';
+
+// which pieces of kit each kind of soldier wears
+const BASE = ['boots', 'helmet', 'face', 'eyes', 'mask', 'uniform', 'gloves', 'pouch', 'mags'];
+export const LOOKS = {
+  rifleman: { gear: [...BASE, 'nvg'], camo: 1, tint: [.92, .95, .85], webbing: [.9, .95, .8], weapon: 'm4' },
+  gunner: { gear: [...BASE, 'ammo', 'pack'], camo: 1, tint: [.8, .82, .7], webbing: [.75, .7, .55], weapon: 'm249', h: 1.03, w: 1.05 },
+  sniper: { gear: [...BASE.filter(x => x !== 'mags'), 'ghillie'], camo: 1, tint: [.62, .6, .42], webbing: [.5, .5, .36], weapon: 'm95', h: .99 },
+  antitank: { gear: [...BASE, 'rockets'], camo: 1, tint: [1, .9, .74], webbing: [1.05, .92, .66], weapon: 'rpg' },
+  antiair: { gear: [...BASE, 'tube', 'nvg'], camo: 0, tint: [.9, .92, .7], webbing: [.8, .84, .62], weapon: 'stinger' },
+  medic: { gear: [...BASE, 'pack', 'medic'], camo: 0, tint: [1.05, 1.02, .8], webbing: [.95, .9, .72], weapon: 'ak', h: .98 },
+  engineer: { gear: [...BASE, 'tools'], camo: 0, tint: [1.5, 1.22, .84], webbing: [1.25, 1, .68], weapon: 'ak', h: 1.01, w: 1.03 },
+  mortar: { gear: [...BASE, 'bombs'], camo: 1, tint: [.9, .84, .7], webbing: [.9, .84, .62], weapon: 'ak' },
+  crew: { gear: ['boots', 'helmet', 'face', 'eyes', 'mask', 'uniform', 'gloves'], camo: 0, tint: [.62, .66, .52], webbing: [.5, .52, .44], weapon: 'pistol', h: .97 },
+};
+// small differences between men of the same trade: +piece adds, -piece leaves out
+const KITS = { rifleman: ['', '-nvg', '+pack', '-nvg +pack', '+pack', '-nvg +pack'], gunner: ['', '+nvg'], sniper: [''], antitank: ['', '+nvg'], antiair: ['', '-nvg'], medic: ['', '+nvg'], engineer: ['', '+nvg'], mortar: ['', ''], crew: [''] };
+export const kitOf = (kind, n) => { const k = KITS[kind] || [''], v = k[n % k.length]; let g = LOOKS[kind].gear; for (const w of v.split(' ')) if (w) g = w[0] === '-' ? g.filter(x => x !== w.slice(1)) : g.includes(w.slice(1)) ? g : [...g, w.slice(1)]; return g; };
+// recognition colours: both upper arms, a band around the helmet, a panel on the back
+export function soldierBands(rig, look) {
+  const b = rig.bp, i = rig.ix, at = (n, k) => b[i[n] * 3 + k], arm = (s) => { const A = s + 'Arm', B = s + 'ForeArm', d = [0, 1, 2].map(k => at(B, k) - at(A, k)); return { c: [0, 1, 2].map(k => at(A, k) + d[k] * .5), h: [.13, .038, .13], dir: d }; };
+  return [arm('Left'), arm('Right'), { g: .67, c: [0, 1.725, .02], h: [.2, .013, .2], r: [.12, 0, 0] }, { g: .33, c: [0, 1.36, -.25], h: [.085, .03, .17] }];
+}
+let kit = null;
+export async function loadPeople() {
+  if (!kit) kit = (async () => {
+    await MD.initMaterials(); buildPoses();
+    const [S, W, F, g] = await Promise.all([MD.loadBin('soldier'), MD.loadBin('weapons'), MD.loadBin('weapons_far'), fetch(new URL('../assets/units/gait.json', import.meta.url)).then(r => r.json())]);
+    const rig = new Rig(S.meta), gait = new Gait(g), geo = {}, wgeo = {}, looks = {}, wmat = MD.dress(MD.material(false), MD.look({ tex: W.tex, dirt: .25, dirtH: -5, detailScale: 6, detailAmp: .12, gain: 1.5 }));
+    // One vertex buffer for everybody: body, all kit and (without texture) all weapons. From about 18 m on, a soldier with
+    // his weapon is a single mesh; only close up the weapon is a mesh of its own.
+    const V0 = S.geo.position.count, N = V0 + F.geo.position.count, all = {}; for (const k in S.geo) { const A = S.geo[k], n = A.itemSize, a = new A.array.constructor(N * n); a.set(A.array); a.set(F.geo[k].array, V0 * n); all[k] = new T.BufferAttribute(a, n, A.normalized); if (k === 'skinIndex') for (let i = V0; i < N; i++) a[i * 4] = rig.n; }
+    const Ix = N > 65535 ? Uint32Array : Uint16Array, G = S.meta.groups, FG = F.meta.groups;
+    const K = {
+      S, W, rig, gait, wmat, all,
+      body(kind, n = 0) { const L = LOOKS[kind], g = kitOf(kind, n), w = WEAPONS[L.weapon], arms = w ? [...w.parts, ...(w.rocket ? [w.rocket] : [])].filter(x => FG[x]) : [], k = g.join() + '|' + arms.join(); if (geo[k]) return geo[k]; const lods = [], out = [];
+        for (let l = 0; l < 3; l++) { const s0 = out.length; for (const q of g) { const [a, c] = S.lods[G[q][Math.min(l, G[q].length - 1)]]; for (let i = 0; i < c; i++) out.push(S.index[a + i]); } if (l) for (const q of arms) { const [a, c] = F.lods[FG[q][l - 1]]; for (let i = 0; i < c; i++) out.push(F.index[a + i] + V0); } lods.push([s0, out.length - s0]); }
+        return geo[k] = MD.geometry({ geo: all }, new T.BufferAttribute(Ix.from(out), 1), lods, 1.25, .8); },
+      look(kind) { if (!looks[kind]) { const L = LOOKS[kind]; looks[kind] = MD.look({ tex: S.tex, soldier: true, camoMap: !!L.camo, bands: soldierBands(rig), tint: L.tint, gear: L.webbing, dirtH: .55, dirt: .8, detailScale: 3.2, detailAmp: .16, gain: 1.4, splat: 2.6 }); } return looks[kind]; },
+      weapon(names) { const k = names.join('+'); if (!wgeo[k]) { const x = MD.groupIndex(W, names); wgeo[k] = MD.geometry(W, x.index, x.lods, 1, .1); } return wgeo[k]; },
+      // everything that can ever be drawn, made while the loading bar runs
+      async everything() { const out = []; for (const kind in LOOKS) { K.look(kind); for (let i = 0; i < KITS[kind].length; i++) { out.push(K.body(kind, i)); await breathe(); } } for (const w of Object.values(WEAPONS)) { if (w.parts.length) out.push(K.weapon(w.parts)); if (w.rocket) out.push(K.weapon([w.rocket])); } for (const w of ['missile', 'rocket', 'bomb', 'grenade', 'mortar']) out.push(K.weapon([w])); return [...new Set(out)]; },
+    };
+    return K;
+  })();
+  return kit;
+}
+// one visible soldier: skinned body + rigid weapon
+export class Soldier {
+  constructor(K, kind, teamColor, seed, ghost = false) {
+    const L = LOOKS[kind]; this.K = K; this.kind = kind; this.look = L; this.bodyRef = getBody(ghost ? 'ghostM' : 'man'); this.mat = MD.dress(this.bodyRef.mat, K.look(kind)); this.U = this.mat.userData.u; this.U.uTeam.value.copy(teamColor);
+    const q = k => (seed * k + k * .137) % 1, U = this.U, b = .84 + q(7.13) * .3, w = (q(11.7) - .5) * .14; U.uVar.value.setRGB(b * (1 + w), b * (1 + w * .2), b * (1 - w)); U.uBandWear.value = .5 + q(5.3) * .8; U.uDirt.value *= .5 + q(17.9) * .9; U.uMud.value.set(.56 + q(23.3) * .3, .1 + q(8.1) * .3, .2 + q(3.1) * .35, .46 + q(9.7) * .22); U.uKnee.value = .12 + q(13.9) * .4;
+    const g = K.body(kind, Math.floor(q(29.1) * 60)), m = this.mesh = this.bodyRef.mesh; m.geometry = g; m.boundingSphere = g.boundingSphere; m.boundingBox = g.boundingBox; m.lod = 0; m.visible = true; m.castShadow = m.receiveShadow = true; this.anim = new SoldierAnim(K.rig, K.gait, seed * 31.7); this.anim.scale = (L.h || 1) * (.962 + q(3.7) * .076); this.wide = (L.w || 1) * (.97 + q(19.3) * .08);
+    this.group = new T.Group(); this.group.matrixAutoUpdate = false; this.group.add(m); this.wmesh = null; this.gun = MD.lodMesh(new T.Mesh(m.geometry, K.wmat)); this.gun.matrixAutoUpdate = false; this.gun.castShadow = false; this.gun.receiveShadow = true; this.setWeapon(L.weapon);
+  }
+  free() { this.group.remove(this.mesh); freeBody(this.bodyRef); }
+  setWeapon(w) {
+    this.weapon = w; this.anim.in.weapon = w; this.anim.in.tube = w === 'rpg' || w === 'stinger'; this.rocket = null; for (const c of [...this.gun.children]) this.gun.remove(c); const W = WEAPONS[w]; if (!W || !W.parts.length) { this.group.remove(this.gun); this.wmesh = null; return; }
+    this.wmesh = this.gun; this.gun.geometry = this.K.weapon(W.parts); this.group.add(this.gun);
+    if (W.rocket) { this.rocket = MD.lodMesh(new T.Mesh(this.K.weapon([W.rocket]), this.K.wmat)); this.rocket.matrixAutoUpdate = false; this.gun.add(this.rocket); }
+  }
+  // near: own weapon mesh with texture; further away the weapon is part of the body mesh
+  detail(l, near) { const own = this.weapon === this.look.weapon && !this.dropped; this.mesh.lod = l; if (this.wmesh) { this.wmesh.visible = l === 0 || !own && near; this.wmesh.lod = l; } if (this.rocket) this.rocket.lod = l; }
+  move(x, y, z, yaw) {
+    const s = this.anim.scale, g = this.group.matrix, e = g.elements, c = Math.cos(yaw), n = Math.sin(yaw), w = s * this.wide; e[0] = c * w; e[1] = 0; e[2] = -n * w; e[4] = 0; e[5] = s; e[6] = 0; e[8] = n * w; e[9] = 0; e[10] = c * w; e[12] = x; e[13] = y; e[14] = z;
+    this.group.matrixWorldNeedsUpdate = true; this.group.updateMatrixWorld(true);
+  }
+  // place in the world and push bones
+  sync(x, y, z, yaw) {
+    const a = this.anim, M = this.mesh.skeleton.boneMatrices, o = this.K.rig.n * 16; a.write(M); if (this.wmesh && !this.dropped) { _q.fromArray(a.wQ); this.wmesh.matrix.compose(_p.fromArray(a.wPos), _q, _s); }
+    if (this.weapon === this.look.weapon && !this.dropped && this.wmesh) this.wmesh.matrix.toArray(M, o); else for (let i = 0; i < 16; i++) M[o + i] = i === 15 ? 1 : 0;
+    this.mesh.skeleton.boneTexture.needsUpdate = true; this.move(x, y, z, yaw);
+  }
+}
+const _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1);

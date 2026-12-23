@@ -1,0 +1,106 @@
+// Boot, main loop and glue between the world, the units and the interface.
+import * as THREE from 'three';
+import { createRender } from './render.js';
+import { createWorld } from './world.js';
+import { createFx } from './fx.js';
+import { createAudio } from './audio.js';
+import { createCam } from './camera.js';
+import { createWar } from './war.js';
+import { createUI } from './ui.js';
+import { turn } from './work.js';
+
+const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
+const store = { get(k, d) { try { return localStorage.getItem('mudline.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('mudline.' + k, v); } catch {} } };
+const mark = t => { if (location.hash !== '#perf') return; const l = Math.round(performance.now()) + ' ' + t; console.log('# ' + l); store.set('trace', (store.get('trace', '') + l + '\n').slice(-9000)); }; // survives a frozen page; read it with #trace in another tab
+const bar = (p, t) => { if (t) mark('load ' + t); $('lb').setAttribute('transform', `translate(${p * 560} ${112 - p * 118})`); // the mud rises in the logo
+  if (t) $('lt').textContent = t; };
+// lets the browser show the new text before the next heavy piece of work starts
+const paint = () => document.hidden ? turn() : new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 120); });
+const fail = (m, e) => { failed = true; clearTimeout(slow); console.error(e); window.FAIL = String(e?.stack || e).slice(0, 600); $('lt').textContent = m; $('lt').style.color = '#ff8a4a'; };
+
+let failed = false, slow = 0;
+// a start that froze leaves this note behind; the next start then takes the lightest road
+const froze = !TEST && Date.now() - store.get('boot', 0) < 864e5 && store.get('boot', 0) > 0, bootDone = () => { clearTimeout(slow); try { localStorage.removeItem('mudline.boot'); } catch {} };
+const easy = () => { const b = document.createElement('button'); b.id = 'easy'; b.textContent = 'Start with light graphics'; b.onclick = () => { store.set('boot', Date.now()); removeEventListener('pagehide', leave); location.reload(); }; if (!$('easy')) $('lt').after(b); }, leave = () => { if (performance.now() < 40000) bootDone(); };
+
+async function start() {
+  if (location.hash === '#trace') { $('load').innerHTML = '<pre style="font:14px/1.35 monospace;white-space:pre-wrap;user-select:text"></pre>'; $('load').firstChild.textContent = store.get('trace', 'empty'); return; }
+  if (location.hash === '#perf') store.set('trace', '');
+  const canvas = $('view');
+  let R; if (!TEST) { store.set('boot', Date.now()); addEventListener('pagehide', leave); slow = setTimeout(easy, 30000); }
+  const quality = TEST ? 'medium' : ({ low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' }[store.get('q', 'auto')] || (froze ? 'low' : 'medium')), auto = store.get('q', 'auto') === 'auto';
+  try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
+  if (froze || (auto && R.gpu.soft)) R.setQuality('low');
+  if (R.gpu.soft) { const t = / Claude\//.test(navigator.userAgent) ? 'This window is not using your graphics card, so the game will be very slow here. Copy the link and open it in Chrome or Edge instead.' : 'Your browser is not using your graphics card, so the game will be very slow. Turn on “graphics acceleration” in the browser settings, then restart the browser.'; for (const i of ['soft', 'soft2']) { $(i).textContent = t; $(i).hidden = false; } }
+  canvas.addEventListener('webglcontextlost', () => { if (!$('load')) return; fail('Your graphics card ran out of room while loading.', 'context lost'); easy(); });
+  R.resize(innerWidth, innerHeight);
+  if (location.hash === '#perf') { const n = () => R.renderer.info.programs?.length, rr = R.render, ca = R.renderer.compileAsync.bind(R.renderer); R.render = d => { const a = performance.now(); rr(d); const m = performance.now() - a; if (m > 300) mark(`render call ${m | 0} ms, programs ${n()}`); }; R.renderer.compileAsync = (...a) => { const t = performance.now(), q = ca(...a); mark(`compileAsync submitted ${performance.now() - t | 0} ms, programs ${n()}`); return q.then(v => { mark('compileAsync finished ' + (performance.now() - t | 0)); return v; }); }; }
+  const world = await createWorld({ R, onProgress: (p, t) => bar(p * .7, t === 'Ready' ? '' : t) });
+  const audio = createAudio({ R, world });
+  const fx = createFx({ R, world, audio });
+  const cam = createCam({ R, world, dom: canvas });
+  world.link({ fx, audio, cam });
+  const war = await createWar({ R, world, fx, audio, cam, onProgress: (p, t) => bar(.7 + p * .18, t === 'Ready' ? '' : t) });
+  mark('war done'); bar(.88, 'Preparing graphics'); await paint(); R.onWarm = k => bar(.88 + .1 * k, `Preparing graphics ${Math.round(k * 100)}%`);
+  if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
+  cam.enabled = TEST; const time = { scale: 1, target: 1 };
+  const ui = createUI({ R, world, fx, audio, cam, war, time, store, THREE });
+
+  const lap = {}; let lt = 0; const L = PERF ? n => { const t = performance.now(); if (n) lap[n] = t - lt; lt = t; } : () => {}; // time per part, only with #perf
+  const step = dt => { // dt = real seconds
+    time.scale += (time.target - time.scale) * Math.min(1, dt * 8); if (Math.abs(time.scale - time.target) < .01) time.scale = time.target;
+    R.timeScale = time.scale; const sdt = dt * time.scale;
+    audio.setTimeScale(time.scale); L();
+    cam.update(dt); L('cam');
+    if (sdt > 0) war.update(sdt); L('war');
+    world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
+    ui.update(dt); L('ui');
+  };
+  step.lap = lap;
+  const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
+  if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
+  step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
+  if (auto && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
+  if (!froze) ui.applyOwn(); else ui.optMarks(); bootDone(); bar(1, 'Ready');
+  if (froze && !R.gpu.soft) $('froze').hidden = false;
+  $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
+  addEventListener('resize', () => R.resize(innerWidth, innerHeight));
+  let last = performance.now(), shown = 0; const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
+  const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; step(dt); draw(dt); shown = performance.now(); };
+  requestAnimationFrame(loop);
+  window.MUDLINE = { R, world, war, fx, cam, audio, time };
+  if (location.hash === '#perf') perf(R, ui, step, draw);
+}
+// Developer read-out: open the page with #perf to run battles and measure real frame cost (works in a background tab too).
+async function perf(R, ui, step, draw) {
+  const { war } = window.MUDLINE, all = ['rifleman', 'gunner', 'antitank', 'medic', 'sniper', 'abrams', 't90', 'btr', 'gepard', 'howitzer', 'apache', 'hind', 'f22', 'su35'];
+  async function testBattle(k) { ui.menu(false); ui.reset(); await war.preload(all); const A = k > 1 ? [['blue', -430, 300], ['red', 330, -470], ['green', 420, 400]] : [['blue', -470, 300], ['red', -400, 130]]; for (const [t, x, z] of A) for (const [i, n] of [['rifleman', 8], ['gunner', 2], ['antitank', 2], ['medic', 1], ['sniper', 1], [t === 'red' ? 't90' : 'abrams', 3], ['btr', 1], ['gepard', 1], ['howitzer', 1], [t === 'red' ? 'hind' : 'apache', 1], [t === 'red' ? 'su35' : 'f22', 1]]) ui.put(i, t, x + (Math.random() - .5) * 50, z + (Math.random() - .5) * 50, 0, n, true); ui.setCine(true); }
+  const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:16px;top:90px;margin:0;font:600 15px/1.4 monospace;background:#000c;padding:10px;z-index:9;color:#fff;max-width:96vw;white-space:pre-wrap'; document.body.append(d);
+  const gl = R.renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), px = new Uint8Array(4), nap = async () => { for (let i = 0; i < 4; i++) await turn(); }, sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  d.textContent = `${x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?'}  ${gl.drawingBufferWidth}x${gl.drawingBufferHeight}\n`; R.autoQuality = false;
+  mark('ready quality ' + R.quality + ' ' + JSON.stringify(R.getOptions?.()));
+  const progs = () => R.renderer.info.programs?.length;
+  const raf = () => new Promise(r => requestAnimationFrame(r)); R.autoQuality = true;
+  for (const [b, q] of [[1, 'high'], [5, 'high'], [5, 'ultra']]) { // the real game loop is running: record its frame pacing
+    let seen = 0, on = true; const tick = () => { seen++; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); await new Promise(r => setTimeout(r, 1500)); on = false; mark(`frames offered in 1.5 s: ${seen}, hidden ${document.hidden}`);
+    if (seen < 24 || document.hidden) { // the window is covered, so the browser sends no frames: drive them by hand and wait for the card each time
+      R.setQuality(q); await testBattle(b); const T = [], C = []; for (let i = 0; i < 1500; i++) { const a = performance.now(); step(1 / 60); const m = performance.now(); draw(1 / 60); R.renderer.setRenderTarget(null); sync(); T.push(performance.now() - a); C.push(m - a); if (i % 10 === 9) await turn(); } T.splice(0, 300); C.splice(0, 300); T.sort((x, y) => x - y); C.sort((x, y) => x - y);
+      mark(`COVERED ${q} battle ${b}: whole frame median ${T[600].toFixed(1)} ms, 99% ${T[1188].toFixed(1)}, max ${T.at(-1).toFixed(0)}; battle logic median ${C[600].toFixed(1)}, 99% ${C[1188].toFixed(1)}, max ${C.at(-1).toFixed(0)} | ${war.units.length} units ${R.stats.w}x${R.stats.h}`); continue; }
+    R.setQuality(q); await testBattle(b); for (let i = 0; i < 400; i++) await raf(); const t = [], bad = []; let l = await raf(); const t0 = l;
+    while (l - t0 < 20000) { const n = await raf(); t.push(n - l); if (n - l > 24) bad.push(`${Math.round(n - l)}(${Object.entries(step.lap).filter(v => v[1] > 3).map(v => v[0] + v[1].toFixed(0)).join('+')}${draw.ms > 5 ? '+draw' + draw.ms.toFixed(0) : ''})`); l = n; }
+    const o = [...t].sort((a, b) => a - b); mark(`LIVE ${q} battle ${b}: hidden ${document.hidden}, ${(t.length / 20).toFixed(0)} fps, median ${o[o.length >> 1].toFixed(1)} 99% ${o[Math.floor(o.length * .99)].toFixed(1)} max ${o.at(-1).toFixed(0)}; over 24 ms: ${bad.length}: ${bad.slice(0, 40).join(' ')} | ${war.units.length} units, scale ${R.scale.toFixed(2)} ${R.quality} ${R.stats.w}x${R.stats.h}`);
+  }
+  // GPU time of every single pass, from timer queries
+  const T = gl.getExtension('EXT_disjoint_timer_query_webgl2'), old = R.renderer.render.bind(R.renderer), qs = [], sum = {};
+  if (T) {
+    R.renderer.render = (sc, cm) => { const rt = R.renderer.getRenderTarget(), n = (R.phase || sc.children?.[0]?.material?.name || sc.material?.name || sc.name || sc.type || 'pass') + ' ' + (rt ? rt.width + 'x' + rt.height : 'screen'), q = gl.createQuery(); gl.beginQuery(T.TIME_ELAPSED_EXT, q); old(sc, cm); gl.endQuery(T.TIME_ELAPSED_EXT); qs.push([n, q]); };
+    const t0 = performance.now(); for (let i = 0; i < 60; i++) { step(1 / 60); draw(1 / 60); if (i % 6 === 5) { gl.finish(); await nap(8); } } const wall = performance.now() - t0;
+    for (const e = performance.now() + 600; performance.now() < e;) await turn(); R.renderer.render = old; let tot = 0;
+    for (const [n, q] of qs) { if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) continue; const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6 / 60; sum[n] = (sum[n] || 0) + ms; tot += ms; }
+    d.textContent += `GPU ${tot.toFixed(1)} ms per frame (wall ${(wall / 60).toFixed(1)}): ` + Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([n, v]) => `${n} ${v.toFixed(2)}`).join(' | ') + '\n';
+    const a = performance.now(); for (let i = 0; i < 30; i++) draw(1 / 60); d.textContent += `CPU submit ${((performance.now() - a) / 30).toFixed(1)} ms\n`;
+  }
+  mark(d.textContent); for (const q of ['medium', 'low', 'high']) { let a = performance.now(); R.setQuality(q); for (let i = 0; i < 3; i++) draw(1 / 60); sync(); const t1 = performance.now() - a; a = performance.now(); for (let i = 0; i < 40; i++) draw(1 / 60); sync(); mark(`switch to ${q} ${t1.toFixed(0)} ms, then ${((performance.now() - a) / 40).toFixed(1)} ms per frame, programs ${progs()}`); await nap(20); }
+  d.textContent += 'done'; mark('done');
+}
+start().catch(e => { if (failed) return; fail('Part of the game did not load. Check your connection and reload the page.', e); easy(); });

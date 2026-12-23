@@ -1,0 +1,220 @@
+// Interface: menu pages, unit dock, hover bubbles, placing, selecting, time controls, saving and continuing a war.
+import { UNITS, TEAMS } from './units-data.js';
+import { createOver } from './over.js';
+
+export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) {
+  const $ = i => document.getElementById(i), B = document.body.classList, cv = $('view');
+  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval']];
+  const LOOKS = [['golden', 'Golden hour'], ['day', 'Midday'], ['storm', 'Storm'], ['night', 'Night']];
+  const D = Object.fromEntries(UNITS.map(u => [u.id, u])), T = Object.fromEntries(TEAMS.map(t => [t.id, t]));
+  let team = TEAMS[0].id, cat = 'infantry', pick = null, count = 1, yaw = 0, ghost = null, ghostKey = '', sel = null, hov = null, look = 'golden', slow = false, paused = false, cine = false, started = false;
+  let mkOn = store.get('mk', '1') === '1', hpOn = store.get('hp', '1') === '1';
+  const log = [];            // everything the player placed, in order: used by undo and restart
+  const mouse = { x: 0, y: 0, in: false, down: null }, ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const svg = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
+  let msgT; const say = m => { $('msg').textContent = m; $('msg').classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => $('msg').classList.remove('on'), 2200); };
+  const tick = (k = 1) => audio.ui?.(k > 1 ? 'press' : 'hover');
+
+  /* ---- the bubble: springs up over whatever the mouse touches ---- */
+  const bub = $('bub'); let bubOn = null;
+  function bubble(el, html, under) {
+    if (!el) { bubOn = null; bub.classList.remove('on'); return; }
+    if (bubOn !== el) { bubOn = el; bub.innerHTML = html; tick(); }
+    const r = el.getBoundingClientRect(), w = bub.offsetWidth, h = bub.offsetHeight, x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
+    bub.classList.toggle('under', !!under); bub.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); bub.style.left = x + 'px'; bub.style.top = (under ? r.bottom + 14 : r.top - h - 14) + 'px'; bub.classList.add('on');
+  }
+  const unitHtml = u => `<img class="big" alt="" src="${thumbs[u.id] || 'data:,'}"><h3>${esc(u.name)}</h3><p>${esc(u.blurb)}</p><dl>${u.good?.length ? `<dt>Beats</dt><dd>${esc(u.good.join(', '))}</dd>` : ''}${u.bad?.length ? `<dt>Fears</dt><dd>${esc(u.bad.join(', '))}</dd>` : ''}</dl>`;
+  for (const [id, sel_] of [['bar', 'button'], ['teams', 'button'], ['tally', 'button']]) {
+    $(id).addEventListener('pointerover', e => { const b = e.target.closest(sel_); if (b) bubble(b, `<h3>${esc(b.dataset.tip)}${b.dataset.key ? `<kbd>${b.dataset.key}</kbd>` : ''}</h3>${b.dataset.note ? `<p>${b.dataset.note}</p>` : ''}`, id !== 'teams'); });
+    $(id).addEventListener('pointerleave', () => bubble(null));
+  }
+
+  /* ---- dock ---- */
+  $('teams').innerHTML = TEAMS.map((t, i) => `<button role="radio" data-t="${t.id}" data-tip="${t.name} team" data-key="${i + 1}" style="--c:${t.color}" aria-label="${t.name} team"></button>`).join('');
+  $('cats').innerHTML = CATS.map(c => `<button class="liq" data-c="${c[0]}">${c[1]}</button>`).join('');
+  const thumbs = {}; for (const u of UNITS) Promise.resolve(war.thumb(u.id)).then(s => { thumbs[u.id] = s; const im = document.querySelector(`.card[data-u="${u.id}"] img`); if (im) im.src = s; }).catch(() => {});
+  function cards() { $('cards').innerHTML = UNITS.filter(u => u.cat === cat).map(u => `<button class="card liq" data-u="${u.id}"><img alt="" draggable="false" src="${thumbs[u.id] || 'data:,'}"><b>${esc(u.name)}</b></button>`).join(''); marks(); }
+  function marks() {
+    document.documentElement.style.setProperty('--team', T[team].color);
+    for (const b of $('teams').children) { b.classList.toggle('on', b.dataset.t === team); b.setAttribute('aria-checked', b.dataset.t === team); }
+    for (const b of $('cats').children) b.classList.toggle('on', b.dataset.c === cat);
+    for (const b of $('cards').children) b.classList.toggle('on', b.dataset.u === pick);
+    for (const b of $('count').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.n === count);
+  }
+  function choose(id) { pick = pick === id ? null : id; cam.leftLook = !pick; if (pick) { select(null); war.preload([pick]); setCine(false); } marks(); dropGhost(); }
+  function setTeam(t) { team = t; marks(); dropGhost(); }
+  $('teams').onclick = e => { const b = e.target.closest('button'); if (b) { setTeam(b.dataset.t); tick(2); } };
+  $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; cards(); tick(2); } };
+  $('cats').addEventListener('pointerover', e => { if (e.target.closest('button')) tick(); });
+  $('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { choose(b.dataset.u); tick(2); } };
+  $('cards').addEventListener('pointermove', e => { // cards swell towards the mouse
+    for (const c of $('cards').children) { const r = c.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); c.style.setProperty('--s', (1 + .26 * Math.exp(-((d / 105) ** 2))).toFixed(3)); }
+    const b = e.target.closest('.card'); if (b) bubble(b, unitHtml(D[b.dataset.u]));
+  });
+  $('cards').addEventListener('pointerleave', () => { for (const c of $('cards').children) c.style.removeProperty('--s'); bubble(null); });
+  $('cards').addEventListener('wheel', e => { $('cards').scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+  $('count').onclick = e => { const b = e.target.closest('button'); if (b) { count = +b.dataset.n; marks(); dropGhost(); tick(2); } };
+
+  const O = createOver({ $, R, war, cam, T, D, THREE, B, get cine() { return cine; }, get sel() { return sel; }, get on() { return mkOn; }, get bars() { return hpOn; } });
+
+  /* ---- placing ---- */
+  function dropGhost() { if (ghost) { R.scene.remove(ghost); ghost.userData.dispose?.(); } ghost = null; ghostKey = ''; }
+  function ptr() { // where the mouse points on land or water
+    v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera);
+    const o = ray.ray.origin, d = ray.ray.direction; return world.ray(o.x, o.y, o.z, d.x, d.y, d.z, 3000);
+  }
+  function spots(id, x, z, n, a) { // a loose formation around the click
+    const r = D[id].radius || 2, gap = D[id].cat === 'infantry' ? 3.4 : r * 2.7, out = [], cols = n === 1 ? 1 : n <= 4 ? 2 : 4;
+    for (let i = 0; i < n; i++) { const c = i % cols - (cols - 1) / 2, k = Math.floor(i / cols), j = n > 1 ? gap * .22 : 0;
+      const lx = c * gap + (Math.random() - .5) * j, lz = -k * gap + (Math.random() - .5) * j;
+      out.push([x + lx * Math.cos(a) + lz * Math.sin(a), z - lx * Math.sin(a) + lz * Math.cos(a)]); }
+    return out;
+  }
+  const queue = []; // big groups enter over several frames so the game never hitches
+  function put(id, tm, x, z, a, n = 1, quiet) {
+    const g = [], air = D[id].cat === 'air'; let bad = '';
+    for (const [px, pz] of spots(id, x, z, n, a)) { const c = war.canPlace(id, px, pz); if (!c.ok) { bad = c.reason; continue; } queue.push({ id, team: tm, x: c.x ?? px, z: c.z ?? pz, yaw: a, y: air ? entry(id, c.x ?? px, c.z ?? pz) : undefined, g, own: !quiet }); g.push(1); }
+    if (!g.length && !quiet) say(bad || 'No room there'); else if (air && !quiet) say(g.length > 1 ? `${g.length} × ${D[id].name} in the air` : `${D[id].name} is in the air`); g.length = 0; if (n === 1) flush(1);
+  }
+  function flush(k) { if (busy) return; while (k-- > 0 && queue.length) { const q = queue.shift(), u = q.save ? war.spawn(q.id, q.team, q.x, q.z, q.yaw) : war.place(q.id, q.team, q.x, q.z, q.yaw, q.y); if (!u) continue; if (q.save) { if (u.enter) u.enter(war.airY(q.id, q.x, q.z)); q.save(u); continue; } if (q.own) O.placed(u); /* a saved unit returns to exactly where it stood */ const r = { id: q.id, team: q.team, x: q.x, z: q.z, yaw: q.yaw, y: q.y, u, group: q.g }; q.g.push(r); log.push(r); } }
+  let gBusy = false;
+  // aircraft come in at a height the player can see from here
+  function entry(id, x, z) { const c = R.camera, d = Math.hypot(x - c.position.x, z - c.position.z), up = cam.pitch + c.fov * Math.PI / 360 * .28; return war.airY(id, x, z, c.position.y + Math.tan(Math.min(1.2, up)) * d); }
+  async function ghostUpdate() {
+    O.pole = null;
+    if (!pick || cine || B.contains('menu')) return ghost && dropGhost();
+    const key = pick + team; if (ghostKey !== key && !gBusy) { gBusy = true; const g = await war.ghost(pick, team).catch(() => null); gBusy = false; if (key !== pick + team) return; dropGhost(); ghost = g; ghostKey = key; if (g) R.scene.add(g); }
+    if (!ghost) return; const h = mouse.in || mouse.down ? (mouse.down?.at || ptr()) : null; ghost.visible = !!h && !cam.dragging; if (!h) return;
+    const c = war.canPlace(pick, h.x, h.z); ghost.position.set(c.x ?? h.x, c.y ?? h.y, c.z ?? h.z); if (!mouse.down) yaw = facing(h.x, h.z, team, R.camera); ghost.rotation.y = yaw; ghost.userData.setOk?.(c.ok); if (D[pick].cat === 'air' && c.ok) { const gy = Math.max(ghost.position.y, 0); ghost.position.y = entry(pick, ghost.position.x, ghost.position.z); O.pole = { x: ghost.position.x, z: ghost.position.z, y0: gy, y1: ghost.position.y, r: Math.min(12, D[pick].radius || 4) }; }
+  }
+  cv.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
+    const d = mouse.down; if (d?.at && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) { const h = ptr(); if (h && Math.hypot(h.x - d.at.x, h.z - d.at.z) > 1) { yaw = Math.atan2(h.x - d.at.x, h.z - d.at.z); d.turned = true; } } });
+  cv.addEventListener('pointerleave', () => { mouse.in = false; });
+  cv.addEventListener('pointerdown', e => { cv.focus({ preventScroll: true }); audio.unlock(); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = { x: e.clientX, y: e.clientY, at: pick ? ptr() : null }; if (e.button === 2) mouse.right = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', e => {
+    if (e.button === 2 && mouse.right) { if (Math.hypot(e.clientX - mouse.right.x, e.clientY - mouse.right.y) < 5 && pick) choose(pick); mouse.right = null; }
+    const d = mouse.down; if (e.button !== 0 || !d) return; mouse.down = null; const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    const mk = moved < 6 ? O.at(e.clientX, e.clientY) : null; if (mk && (!pick || mk.edge)) { if (pick) choose(pick); select(mk.u); if (mk.edge || !sel) cam.follow(mk.u); if (mk.edge) tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
+    if (pick && d.at) { if (!d.turned) yaw = facing(d.at.x, d.at.z, team, R.camera); put(pick, team, d.at.x, d.at.z, yaw, count); }
+    else if (!pick && moved < 6) { ptr(); select(war.pick(ray)); }
+  });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  function facing(x, z, tm, c) { // new units face the nearest enemy, else away from the camera
+    let b = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== tm) { const q = (u.pos.x - x) ** 2 + (u.pos.z - z) ** 2; if (q < bd) { bd = q; b = u; } }
+    return b ? Math.atan2(b.pos.x - x, b.pos.z - z) : Math.atan2(x - c.position.x, z - c.position.z);
+  }
+  function undo() { const r = log.at(-1); if (!r) return say('Nothing to take back'); for (const q of [...r.group]) { log.splice(log.indexOf(q), 1); war.remove(q.u); } }
+
+  /* ---- hovering and selecting units: a bubble rides above them ---- */
+  const tag = $('tag'); let tagU = null;
+  function select(u) { sel = u || null; hov = null; if (!sel) cam.follow(null); else { setCine(false); tick(2); } showTag(); }
+  function showTag() {
+    const u = sel || hov; if (u !== tagU || tag.classList.contains('lite') !== !sel) { tagU = u; tag.hidden = !u; if (!u) return; tag.classList.toggle('lite', !sel); tag.style.setProperty('--c', T[u.team].color);
+      tag.innerHTML = `<h3>${esc((u.def || D[u.id]).name)}</h3><p></p><div class="hp"><i></i></div><nav><button class="liq" data-a="f">Follow</button><button class="liq" data-a="r">Remove</button></nav>`;
+      tag.animate([{ scale: .5, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,1.7,.4,1)' }); tagText(); }
+  }
+  function tagText() { const u = tagU; if (!u) return; tag.querySelector('p').textContent = u.alive ? u.status + (u.kills ? `, ${u.kills} ${u.kills === 1 ? 'kill' : 'kills'}` : '') : 'Out of action'; tag.querySelector('.hp i').style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; }
+  function tagMove() { const u = tagU; if (!u) return; v3.copy(u.pos); v3.y += (u.def || D[u.id]).cat === 'infantry' ? 2.4 : Math.min(9, (D[u.id]?.radius || 3) * .9 + 1.5); v3.project(R.camera); const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.2; tag.style.visibility = off ? 'hidden' : '';
+    const h = tag.offsetHeight; tag.style.transform = `translate(${Math.max(8, Math.min(innerWidth - 258, (v3.x + 1) / 2 * innerWidth - 125)).toFixed(1)}px,${Math.max(72, (1 - v3.y) / 2 * innerHeight - h - 14).toFixed(1)}px)`; }
+  tag.onclick = e => { const a = e.target.closest('button')?.dataset.a, u = sel; if (!a || !u) return; tick(2); if (a === 'f') { const on = e.target.closest('button').classList.toggle('on'); cam.follow(on ? u : null); } else { select(null); const i = log.findIndex(r => r.u === u); if (i >= 0) { const g = log[i].group; g.splice(g.indexOf(log[i]), 1); log.splice(i, 1); } war.remove(u); } };
+
+  /* ---- time, light, film camera ---- */
+  const LI = { golden: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v2M4.5 8l1.4 1.4M19.500 8l-1.400 1.400"/>', day: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', storm: '<path d="M7 15a4 4 0 1 1 .8-7.900A5 5 0 0 1 17.500 8.500 3.300 3.300 0 0 1 17 15M12 12l-2 4h3l-2 4"/>', night: '<path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/>' };
+  function clock() { time.target = paused ? 0 : slow ? .25 : 1; $('bPause').innerHTML = svg(paused ? '<path fill="currentColor" d="M8 5l11 7-11 7z"/>' : '<path stroke-width="4" d="M8.500 6v12M15.500 6v12"/>'); $('bPause').dataset.tip = paused ? 'Play' : 'Pause'; $('bPause').classList.toggle('on', paused); $('bSlow').classList.toggle('on', slow); }
+  function setCine(on) { if (cine === on) return; cine = on; $('bCine').classList.toggle('on', on); B.toggle('cine', on); if (on) { if (pick) choose(pick); sel = hov = null; showTag(); bubble(null); } cam.director(on, war); }
+  function setLook(k) { look = k; R.setTime(k); audio.setMood?.(k); const n = LOOKS.find(l => l[0] === k)[1]; $('bTime').innerHTML = svg(LI[k]); $('bTime').dataset.tip = n; for (const b of $('sT').children) b.classList.toggle('on', b.dataset.k === k); }
+  const nextLook = () => { setLook(LOOKS[(LOOKS.findIndex(l => l[0] === look) + 1) % LOOKS.length][0]); if (bubOn === $('bTime')) { bubOn = null; bubble($('bTime'), `<h3>${$('bTime').dataset.tip}<kbd>T</kbd></h3>`, true); } };
+  $('bPause').onclick = () => { paused = !paused; clock(); tick(2); }; $('bSlow').onclick = () => { slow = !slow; clock(); tick(2); }; $('bCine').onclick = () => { setCine(!cine); tick(2); }; $('bTime').onclick = nextLook; $('bMenu').onclick = () => menu(true);
+  $('bAgain').onclick = () => { if (!log.length) return say('Place some units first'); const l = log.splice(0); reset(); const m = new Map(); for (const r of l) { if (!m.has(r.group)) m.set(r.group, []); queue.push({ id: r.id, team: r.team, x: r.x, z: r.z, yaw: r.yaw, y: r.y, g: m.get(r.group) }); } say('Battle restarted'); };
+  let busy = null; // the map is put back as new (craters, houses, trees); units wait until that is done
+  function reset() { queue.length = 0; select(null); war.clear(); log.length = 0; const p = Promise.resolve(world.reset?.()).catch(e => console.warn(e)).then(() => { if (busy === p) busy = null; }); return busy = p; }
+
+  /* ---- saving: the war is written down every few seconds, "Continue game" brings it back ---- */
+  const carried = u => u.inside || u.riding || u.aboard;
+  function save() {
+    if (!started) return; const u = war.units.filter(u => u.alive && !carried(u)).map(u => [u.def?.id || u.id, u.team, +u.pos.x.toFixed(1), +u.pos.z.toFixed(1), +u.yaw.toFixed(2), +(u.hp / u.maxHp).toFixed(2), u.cargo ?? null]);
+    const c = R.camera.position, d = R.camera.getWorldDirection(v3); store.set('save', JSON.stringify({ v: 1, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
+  }
+  const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && s.u.length ? s : null; } catch { return null; } };
+  async function load(s) {
+    await reset(); setLook(s.look || 'golden'); await war.preload([...new Set(s.u.map(u => u[0]))].filter(i => D[i]));
+    for (const [id, tm, x, z, a, hp, cargo] of s.u) if (D[id] && T[tm]) queue.push({ id, team: tm, x, z, yaw: a, save: u => { u.hp = Math.max(1, u.maxHp * hp); if ('cargo' in u) u.cargo = cargo; } });
+    s.o?.forEach((o, i) => { if (o && T[o]) world.outposts[i]?.setOwner(o, T[o].color); }); const c = s.c; if (c) cam.setPos(c[0], c[1], c[2], Math.atan2(c[3], c[5]), Math.asin(Math.max(-1, Math.min(1, c[4]))));
+  }
+  addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); setInterval(() => { if (!B.contains('menu') && !paused) save(); }, 6000);
+
+  /* ---- menu ---- */
+  const pages = ['pMain', 'pSet', 'pKeys', 'pCred'], page = p => { for (const i of pages) $(i).hidden = i !== p; if (p === 'pMain') contMark(); };
+  function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${n} ${n === 1 ? 'unit' : 'units'}, ${ago(s.t)}`; }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  let wasPaused = false;
+  function menu(on) { if (on === B.contains('menu')) return; if (on) { save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
+  function begin() { audio.unlock(); audio.setVolume(+$('sV').value); started = true; wasPaused = false; slow = false; menu(false); }
+  $('gNew').onclick = () => { tick(2); reset(); started = true; begin(); cam.flyTo(...(world.start || [-436, 236, 118])); say('Pick a colour and a unit below'); };
+  $('gCont').onclick = async () => { tick(2); if (started) return menu(false); const s = saved(); if (!s) return; begin(); say('Bringing your army back'); await load(s); };
+  $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { tick(2); page(b.dataset.p); if (b.dataset.p === 'pCred') credits(); } else if (b.classList.contains('back')) { tick(2); page('pMain'); } });
+  $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) tick(); });
+  async function credits() { const ul = $('cred').firstElementChild; if (ul.children.length) return; try { for (const r of await (await fetch('credits.json')).json()) { const li = document.createElement('li'), a = document.createElement('a'); a.href = r.url; a.textContent = r.title; li.append(a, ` by ${r.author}, ${r.licence || r.license}${r.part ? ' (' + r.part + ')' : ''}`); ul.append(li); } } catch { ul.textContent = 'Credits could not be loaded.'; } }
+
+  /* ---- settings ---- */
+  const QS = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], qs = $('sQ'), seg = (a, k) => a.map(v => `<button class="liq" data-${k}="${v[0]}">${v[1]}</button>`).join('');
+  qs.innerHTML = seg(QS, 'k'); $('sT').innerHTML = seg(LOOKS, 'k');
+  const OPT = [['resolution', 'Sharpness', [[.6, 'Soft'], [.8, 'Light'], [1, 'Normal'], [1.3, 'Sharp']]], ['shadows', 'Shadows'], ['trees', 'Forest and distance'], ['grass', 'Grass'], ['water', 'Water reflections'], ['effects', 'Smoke, light, particles']];
+  $('sO').innerHTML = OPT.map(o => `<div class="opt"><span>${o[1]}</span><div class="seg" data-o="${o[0]}">${seg(o[2] || [[0, 'Low'], [1, 'Medium'], [2, 'High'], [3, 'Ultra']], 'v')}</div></div>`).join('');
+  function optMarks() { const o = R.getOptions?.() || {}; for (const g of $('sO').querySelectorAll('.seg')) { const v = o[g.dataset.o]; let best = null; for (const b of g.children) if (v !== undefined && (!best || Math.abs(b.dataset.v - v) < Math.abs(best.dataset.v - v))) best = b; for (const b of g.children) b.classList.toggle('on', b === best); } for (const b of qs.children) b.classList.toggle('on', b.dataset.k === store.get('q', 'auto')); }
+  async function setQ(q) { store.set('q', q); store.set('o', '{}'); R.autoQuality = q === 'auto'; if (q === 'auto') { if (R.autodetect) await R.autodetect(); } else R.setQuality(q); optMarks(); }
+  qs.onclick = e => { const b = e.target.closest('button'); if (b) setQ(b.dataset.k); }; $('sT').onclick = e => { const b = e.target.closest('button'); if (b) setLook(b.dataset.k); };
+  $('sO').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.o, v = +b.dataset.v; R.setOption?.(k, v); let o = {}; try { o = JSON.parse(store.get('o', '{}')); } catch {} o[k] = v; store.set('o', JSON.stringify(o)); optMarks(); };
+  R.onAutoQuality = () => optMarks(); R.autoQuality = store.get('q', 'auto') === 'auto';
+  let fpsOn = store.get('fps', '0') === '1', fN = 0, fT = 0, fW = 0; const fpsMark = () => { $('fps').hidden = !fpsOn; for (const b of $('sFps').children) b.classList.toggle('on', (b.dataset.k === '1') === fpsOn); };
+  $('sFps').onclick = e => { const b = e.target.closest('button'); if (!b) return; fpsOn = b.dataset.k === '1'; store.set('fps', b.dataset.k); fpsMark(); }; fpsMark();
+  const mkMark = () => { for (const b of $('sMk').children) b.classList.toggle('on', (b.dataset.k === '1') === mkOn); for (const b of $('sHp').children) b.classList.toggle('on', (b.dataset.k === '1') === hpOn); }; $('sHp').onclick = e => { const b = e.target.closest('button'); if (!b) return; hpOn = b.dataset.k === '1'; store.set('hp', b.dataset.k); mkMark(); }; $('sMk').onclick = e => { const b = e.target.closest('button'); if (!b) return; mkOn = b.dataset.k === '1'; store.set('mk', b.dataset.k); mkMark(); }; mkMark();
+  const range = (id, d, f) => { const r = $(id), go = () => { r.style.setProperty('--v', r.value / r.max * 100 + '%'); f(+r.value); }; r.value = store.get(id, d); r.oninput = () => { store.set(id, r.value); audio.unlock(); go(); }; go(); };
+  range('sV', .8, v => audio.setVolume(v)); range('sB', .5, v => { R.settings.motionBlur = v; });
+  function applyOwn() { try { for (const [k, v] of Object.entries(JSON.parse(store.get('o', '{}')))) R.setOption?.(k, v); } catch {} optMarks(); }
+
+  /* ---- keys ---- */
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return; const k = e.code, inMenu = B.contains('menu');
+    if (k === 'Escape') { if (inMenu) return $('pMain').hidden ? page('pMain') : started && menu(false); if (pick) return choose(pick); if (sel) return select(null); if (cine) return setCine(false); return menu(true); }
+    if (inMenu) return; if (k === 'Space') { e.preventDefault(); if (document.activeElement !== cv) cv.focus({ preventScroll: true }); return; } // Space only flies up
+    if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') { e.preventDefault(); return undo(); }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') $('bSlow').click(); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
+    else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && e.shiftKey) goTeam(TEAMS[+k[5] - 1].id); else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1]) setTeam(TEAMS[+k[5] - 1].id); else if ((k === 'Delete' || k === 'Backspace') && sel) tag.querySelector('[data-a=r]').click();
+    if (cine && /^(Key[WASDQE]|Arrow.*)$/.test(k)) setCine(false);
+  });
+
+  /* ---- live readouts ---- */
+  let acc = 0, hv = 0, tallyKey = '';
+  war.on('capture', e => feed(`${tm(e.team)} took ${esc(e.outpost.name)}`));
+  war.on('kill', e => { const v = e.victim, k = e.killer; if (!v || (v.def || D[v.id])?.cat === 'infantry' && war.units.length > 24) return; feed(k ? `${tn(k)} destroyed ${tn(v)}` : `${tn(v)} was lost`); });
+  const tm = t => `<span style="color:${T[t].color}">${T[t].name}</span>`, tn = u => `<span style="color:${T[u.team].color}">${esc((u.def || D[u.id]).name)}</span>`;
+  function feed(h) { if (B.contains('menu')) return; const d = document.createElement('div'); d.innerHTML = h; $('feed').append(d); while ($('feed').children.length > 5) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 6000); }
+  /* ---- a click on a team: the camera stands behind one of its groups, looking the way they are facing the enemy ---- */
+  let gT = null, gI = 0, gAt = -1e9;
+  function goTeam(t) {
+    const L = war.units.filter(u => u.team === t && u.alive && !carried(u)); if (!L.length) return say(`${T[t].name} has nobody left`);
+    const now = performance.now(); gI = gT === t && now - gAt < 9000 ? gI + 1 : 0; gT = t; gAt = now; setCine(false); if (pick) choose(pick); select(null);
+    const G = []; for (const u of L) { const air = u.def.cat === 'air', g = !air && G.find(g => !g.air && Math.hypot(g.x - u.pos.x, g.z - u.pos.z) < 75); if (g) { const n = g.u.push(u); g.x += (u.pos.x - g.x) / n; g.z += (u.pos.z - g.z) / n; g.y += (u.pos.y - g.y) / n; } else G.push({ x: u.pos.x, y: u.pos.y, z: u.pos.z, u: [u], air }); }
+    G.sort((a, b) => a.air - b.air || b.u.length - a.u.length); const g = G[gI % G.length]; if (g.air) { select(g.u[0]); cam.setPos(g.x - Math.sin(g.u[0].yaw) * 30, g.y + 8, g.z - Math.cos(g.u[0].yaw) * 30); cam.follow(g.u[0]); tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
+    let e = null, bd = 1e9; for (const u of war.units) if (u.alive && u.team !== t && u.def.cat !== 'air') { const q = Math.hypot(u.pos.x - g.x, u.pos.z - g.z); if (q < bd) { bd = q; e = u; } }
+    const spread = Math.max(...g.u.map(u => Math.hypot(u.pos.x - g.x, u.pos.z - g.z) + (u.def.radius || 1))), a0 = e ? Math.atan2(g.x - e.pos.x, g.z - e.pos.z) : cam.yaw + Math.PI, few = g.u.slice(0, 6); let best = null;
+    for (let i = 0; i < 14; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .42, k = i < 7 ? 1 : .8, d = Math.min(95, 13 + spread * 1.5) * k, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d, y = Math.max(world.height(x, z), 0, g.y - 4) + 5 + d * .36; let s = 0; for (const u of few) s += Math.min(1, world.los(x, y, z, u.pos.x, u.pos.y + 1.3, u.pos.z)); s = s / few.length - i * .025; if (!best || s > best.s) best = { s, x, y, z }; if (s > .9) break; }
+    cam.setPos(best.x, best.y, best.z); cam.lookAt(g.x, g.y + 1, g.z); for (const u of g.u.slice(0, 12)) O.ping(u);
+  }
+  $('tally').onclick = e => { const b = e.target.closest('button'); if (b) { tick(2); goTeam(b.dataset.t); } };
+  function readouts() {
+    const s = war.stats(), rows = TEAMS.filter(t => s[t.id] && (s[t.id].alive || s[t.id].lost)), key = rows.map(t => t.id).join();
+    if (key !== tallyKey) { tallyKey = key; $('tally').innerHTML = rows.map(t => `<button class="liq" data-t="${t.id}" data-tip="Go to ${t.name}" data-note="Click again for the next group" aria-label="Go to ${t.name} team" style="--c:${t.color}"><i></i><b></b><small></small></button>`).join(''); }
+    rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
+    if (sel && !war.units.includes(sel)) select(null); if (hov && !war.units.includes(hov)) hov = null; tagText();
+  }
+  cam.leftLook = true; cards(); clock(); setLook('golden'); page('pMain'); paused = true; clock(); optMarks();
+  return { optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
+    frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
+    update(dt) { flush(1); ghostUpdate(); if ((acc += dt) > .25) { acc = 0; readouts(); }
+      if (!sel && !pick && !cine && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
+      tagMove(); O.draw(dt); } };
+}
