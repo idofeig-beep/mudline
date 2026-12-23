@@ -75,7 +75,7 @@ body.cine #dock{translate:-50% 130%;opacity:0}
 #tag::after{content:'';position:absolute;left:50%;bottom:-6px;width:16px;height:16px;margin-left:-8px;background:#1b1813;rotate:45deg;border-radius:3px;z-index:-1}
 #tag h3{margin:0;font:800 22px/1.1 var(--h);display:flex;gap:8px;align-items:center}#tag h3::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--c)}
 #tag p{margin:1px 0 0;color:var(--dim);font-size:15px}#tag .hp{height:7px;border-radius:4px;background:#ffffff1f;margin:9px 0 0;overflow:hidden}#tag .hp i{display:block;height:100%;border-radius:4px;background:var(--c);transition:width .3s}
-#tag nav{display:flex;gap:6px;margin-top:10px}#tag nav button{flex:1;min-height:36px;border-radius:18px;background:var(--soft);font:700 18px/1 var(--h)}#tag nav button:hover{transform:scale(1.05)}#tag nav .on{color:#1b1813;--fill:var(--bone)}#tag.lite nav{display:none}#tag.lite{pointer-events:none!important}
+#tag nav{display:flex;gap:6px;margin-top:10px}#tag nav button{flex:1;min-height:36px;border-radius:18px;background:var(--soft);font:700 18px/1 var(--h)}#tag nav button:hover{transform:scale(1.05)}#tag nav kbd{font:700 14px/1 var(--h);background:#0003;border-radius:6px;padding:3px 7px;margin-left:8px}#tag nav .on{color:#1b1813;--fill:var(--bone)}#tag.lite nav{display:none}#tag.lite{pointer-events:none!important}
 #msg{position:absolute;left:50%;top:18px;translate:-50% 0;background:var(--bone);color:#221d15;border-radius:24px;padding:10px 20px;font:700 20px/1.15 var(--h);pointer-events:none!important;scale:.5;opacity:0;transition:scale .3s var(--spring),opacity .15s;text-align:center;max-width:calc(100vw - 32px)}#msg.on{scale:1;opacity:1}
 #feed{position:absolute;right:18px;top:78px;display:grid;gap:4px;justify-items:end;pointer-events:none!important;font:600 17px/1.2 var(--h)}
 #feed div{background:var(--panel);border-radius:16px;padding:5px 13px;animation:pop .35s var(--spring),out .5s 5.4s forwards}#feed div span{filter:brightness(1.5)}@keyframes out{to{opacity:0;translate:20px 0}}
@@ -88,7 +88,7 @@ body.cine #dock{translate:-50% 130%;opacity:0}
   <div id="tally" role="group" aria-label="Teams. Click one to go there"></div>
   <div id="bar">
     <button class="liq" id="bPause" aria-label="Pause" data-tip="Pause" data-key="P"></button>
-    <button class="liq" id="bSlow" aria-label="Slow motion" data-tip="Slow motion" data-key="F"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l-3 2M9 2h6"/></svg></button>
+    <button class="liq" id="bSlow" aria-label="Slow motion" data-tip="Slow motion" data-key="X"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l-3 2M9 2h6"/></svg></button>
     <button class="liq" id="bCine" aria-label="Film camera" data-tip="Film camera: finds the action by itself" data-key="C"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="13" height="11" rx="2.5"/><path d="M15 11l7-4v11l-7-4"/></svg></button>
     <button class="liq" id="bTime" aria-label="Light and weather" data-tip="Light and weather" data-key="T"></button>
     <button class="liq" id="bAgain" aria-label="Restart battle" data-tip="Start this battle again with the same units"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
@@ -168,7 +168,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
       <dt><kbd>Shift</kbd><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Jump to a team. You can also click it at the top left. Again for its next group</dd>
       <dt><kbd>Click</kbd></dt><dd>Place the chosen unit. Drag before letting go to turn it</dd>
       <dt><kbd>P</kbd></dt><dd>Pause</dd>
-      <dt><kbd>F</kbd></dt><dd>Slow motion</dd>
+      <dt><kbd>F</kbd></dt><dd>Follow the unit you clicked. F again or WASD lets go</dd>
+      <dt><kbd>X</kbd></dt><dd>Slow motion</dd>
       <dt><kbd>C</kbd></dt><dd>Film camera on and off. In it, <kbd>←</kbd><kbd>→</kbd> go to another place, <kbd>↑</kbd><kbd>↓</kbd> change the angle, WASD exits</dd>
       <dt><kbd>H</kbd></dt><dd>Hide everything on screen</dd>
       <dt><kbd>Ctrl</kbd><kbd>Z</kbd></dt><dd>Take back the last placement</dd>
