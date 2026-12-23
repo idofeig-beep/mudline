@@ -16,7 +16,10 @@ export function lines() {
 export function hw(u) { const H = HIGHWAY; let i = 1; while (i < H.L.length - 1 && H.L[i] < u) i++; const a = H.p[i - 1], b = H.p[i], l = H.L[i] - H.L[i - 1], t = (u - H.L[i - 1]) / l; return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }; }
 /** spans of the elevated road: 0 whole, 1 fallen, 2 hanging */
 export const spanState = i => ({ 38: 1, 39: 2, 47: 2, 24: 1, 25: 2 })[i] || 0;
+/** a fishing boat that went down at her berth: x, z, yaw, list, how deep */
+export const WRECK = { x: 446, z: 294.4, yaw: 1.62, roll: .3, y: -1.35 };
 export function streetSolids(world) {
   const S = world.solids, { walls, legs } = lines(); for (const w of walls) if (w.par) { const l = hyp(w.bx - w.ax, w.bz - w.az); S.add({ t: 'box', x: (w.ax + w.bx) / 2 - w.nx * .1, z: (w.az + w.bz) / 2 - w.nz * .1, hx: l / 2, hz: .2, yaw: Math.atan2(-(w.bz - w.az), w.bx - w.ax), y0: w.y - 1, y1: w.y + .85, kind: 'building', obj: { static: 1, mat: 'stone' }, cov: .85 }); }
+  S.add({ t: 'box', x: WRECK.x, z: WRECK.z, hx: 2.2, hz: 7.2, yaw: WRECK.yaw, y0: -6, y1: 2.2, kind: 'building', obj: { static: 1, mat: 'metal' }, cov: 0 });
   legs.forEach((g, i) => { const h = land(g.x, g.z); for (const e of [-1, 1]) S.add({ t: 'box', x: g.x - g.dz * 4.6 * e, z: g.z + g.dx * 4.6 * e, hx: .95, hz: .95, yaw: Math.atan2(g.dx, g.dz), y0: -12, y1: HIGHWAY.y - 1, kind: 'building', obj: { static: 1, mat: 'concrete' }, cov: 3 }); if (i && !spanState(i)) { const a = legs[i - 1], m = hw((a.u + g.u) / 2); S.add({ t: 'box', x: m.x, z: m.z, hx: HIGHWAY.hw, hz: (g.u - a.u) / 2, yaw: Math.atan2(m.dx, m.dz), y0: HIGHWAY.y - 1.5, y1: HIGHWAY.y + .1, kind: 'building', obj: { static: 1, mat: 'concrete' }, cov: 0 }); } }); }
 

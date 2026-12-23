@@ -102,7 +102,7 @@ export function createNav(map, solids, world) {
 }
 
 export function createCover(map, solids, nav) {
-  const craters = map.craters; let uid = 1; const tmp = { x: 0, z: 0 };
+  const walls = [], craters = map.craters; let uid = 1; const tmp = { x: 0, z: 0 };
   const free = (x, z, r, y) => { let okk = true; solids.near(x, z, r + .5, s => { if (!okk || s.y1 < y + .4 || s.y0 > y + 1.6) return; const dx = x - s.x, dz = z - s.z; if (s.t === 'cyl') { if (dx * dx + dz * dz < (s.r + r) ** 2) okk = false; } else { const u = Math.abs(dx * s.c - dz * s.s) - s.hx, v = Math.abs(dx * s.s + dz * s.c) - s.hz; if (Math.hypot(Math.max(u, 0), Math.max(v, 0)) < r && (u < r && v < r)) okk = false; } }); return okk; };
   function find(x, z, radius, tx, tz, { kind = 'foot', max = 8 } = {}) {
     const out = [], eye = map.height(tx, tz) + (kind === 'foot' ? 1.6 : 2.3), veh = kind === 'vehicle', cr = veh ? 2.6 : .34;
@@ -111,6 +111,8 @@ export function createCover(map, solids, nav) {
       let vx = tx - px, vz = tz - pz; const L = Math.hypot(vx, vz) || 1; vx /= L; vz /= L;
       let s = q + .35 * (1 - d / radius) + (L < 25 ? -.25 : 0) + (y < 0 ? -.12 : 0); out.push({ x: px, z: pz, type, nx: vx, nz: vz, score: s, id, h });
     };
+    // behind a planted energy wall: room for five, shoulder to shoulder
+    if (!veh && walls.length) for (const w of walls) { const dx = tx - w.x, dz = tz - w.z, L = Math.hypot(dx, dz) || 1; if ((dx * w.s + dz * w.c) / L < .55) continue; for (let i = -2; i <= 2; i++) if (i) test(w.x - w.s * 1.1 + w.c * i * 1.15, w.z - w.c * 1.1 - w.s * i * 1.15, 1.25, 'low', 'wall' + w.id + '_' + i, 1.5); }
     const near = []; solids.near(x, z, radius, s => { if (s.cov) near.push(s); });
     near.forEach(s => {
       const h = s.cov; if (!h || (veh && h < 1.5)) return; const gy = map.height(s.x, s.z), top = Math.min(s.y1 - gy, h); if (top < .45) return;
@@ -128,5 +130,5 @@ export function createCover(map, solids, nav) {
     for (const c of out) { if (res.length >= max) break; const y = map.height(c.x, c.z), hy = c.type === 'prone' ? .3 : c.type === 'low' ? .8 : 1.1; if (c.id < 2e6 && solids.los(tx, eye, tz, c.x, y + (veh ? .8 : hy), c.z) > .35) continue; res.push(c); } return res;
   }
   function add({ x, z, r, h, yaw, hx, hz, y }) { const g = y ?? map.height(x, z), s = solids.add(hx ? { t: 'box', x, z, hx, hz, yaw: yaw || 0, y0: g - .5, y1: g + h, kind: 'prop', cov: h } : { t: 'cyl', x, z, r, y0: g - .5, y1: g + h, kind: 'prop', cov: h }); nav.refresh(x, z, (r || Math.hypot(hx, hz)) + 3); let on = true; return { solid: s, remove() { if (on) { on = false; solids.remove(s); nav.refresh(x, z, (r || Math.hypot(hx, hz)) + 3); } } }; }
-  return { find, add };
+  return { walls, find, add };
 }

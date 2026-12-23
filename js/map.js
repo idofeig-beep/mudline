@@ -71,7 +71,7 @@ export class GroundMap {
       if (d < 1.9) { const under = H[k] < -.3 ? .45 : 1; H[k] += under * depth * (d < 1 ? -(1 - d * d) : 0) + under * depth * .3 * Math.exp(-((d - 1.12) ** 2) / .06); if (H[k] < -30) H[k] = -30; }
       const s = Math.max(0, 1 - d / 1.8); this.scorch[k] = Math.min(255, this.scorch[k] + s * 330);
     }
-    const rect = { i0, i1, j0, j1 }; this.dirty.push(rect); this.version++; return rect;
+    const rect = { i0, i1, j0, j1 }; if (i1 >= i0 && j1 >= j0) this.dirty.push(rect); /* (something can go off beyond the edge of the map) */ this.version++; return rect;
   }
   /** remembers the ground here before it changes, so that a new game can put it back */
   keep(x, z, r) { const i0 = Math.max(0, Math.floor(x - r - HO)), i1 = Math.min(HN - 1, Math.ceil(x + r - HO)), j0 = Math.max(0, Math.floor(z - r - HO)), j1 = Math.min(HN - 1, Math.ceil(z + r - HO)), w = i1 - i0 + 1; if (w < 1 || j1 < j0) return; const h = new Float32Array(w * (j1 - j0 + 1)), s = new Uint8Array(h.length); for (let j = j0; j <= j1; j++) { const o = j * HN + i0; h.set(this.H.subarray(o, o + w), (j - j0) * w); s.set(this.scorch.subarray(o, o + w), (j - j0) * w); } (this.undo ||= []).push({ i0, i1, j0, j1, w, h, s }); }
