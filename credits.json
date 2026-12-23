@@ -1720,5 +1720,187 @@
 "author": "aliyeredon",
 "licence": "CC BY 4.0",
 "part": "desert map"
+},
+{
+"part": "Strider walker",
+"title": "Mule Robot",
+"author": "3dhdscan",
+"url": "https://sketchfab.com/3d-models/00fe81652dd54674a15cb661c581eb2b",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Strider rail guns",
+"title": "Rail_Turret",
+"author": "Skotchet",
+"url": "https://sketchfab.com/3d-models/59b72a8e3ec24a0bb7b072cf6e130574",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Hound robot",
+"title": "Sci-Fi Dog",
+"author": "SINNIK",
+"url": "https://sketchfab.com/3d-models/e691c22970a945319138b1c164ca9646",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Sentinel shield walker",
+"title": "Flamethrower Drone",
+"author": "Jonas Prunskus",
+"url": "https://sketchfab.com/3d-models/6bc6e70b2c6b467d95f4d7e1756e116f",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Glider hover tank",
+"title": "V-46 Hover Tank",
+"author": "Vikrom Max",
+"url": "https://sketchfab.com/3d-models/7d2ad538c8df46e49b9f896f010ca59c",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Wasp drones",
+"title": "Drone concept",
+"author": "Lukas Hahn Graphics",
+"url": "https://sketchfab.com/3d-models/cde78a97ce3d4882b68463e4fb821d8b",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Manta",
+"title": "Stealth Drone concept",
+"author": "radekstepan",
+"url": "https://sketchfab.com/3d-models/c1f0bfab4e924753994a8d953aad2621",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Halo carrier",
+"title": "Sci-fi shuttle",
+"author": "Hrvoje Wächter",
+"url": "https://sketchfab.com/3d-models/d3e5d9303d1d4e8b8a8e30bf22f59a21",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Lancer suit",
+"title": "SciFi Robot",
+"author": "wei66655544",
+"url": "https://sketchfab.com/3d-models/eb2daac32d6840cdb854e2c7ad141763",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Aegis suit",
+"title": "Engineer character sci-fi",
+"author": "o0ozexo0o",
+"url": "https://sketchfab.com/3d-models/fe39548e9eba43858280ef917cc816e3",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Phantom exoskeleton",
+"title": "Rigged for UE4/UE5 - Exoskeleton - free",
+"author": "Andy Woodhead",
+"url": "https://sketchfab.com/3d-models/c0efb57e2fa940179ebaa58dcb9d0fa7",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Beam rifle",
+"title": "Old Sci-fi gun",
+"author": "sarychev.r",
+"url": "https://sketchfab.com/3d-models/7c280b2889bf4e0aa05a8f91848e01ea",
+"licence": "CC BY 4.0"
+},
+{
+"part": "Carbine of the future units",
+"title": "Futuristic Submachine Gun",
+"author": "Newsome Interactive",
+"url": "https://sketchfab.com/3d-models/893ed8d2adaf4658847c4f36dab16f61",
+"licence": "CC BY 4.0"
+},
+{
+"part": "sound",
+"title": "archi_soundscape_electric1.wav",
+"author": "freesound.org #38970",
+"url": "https://freesound.org/s/38970/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "robot tank.wav",
+"author": "freesound.org #130515",
+"url": "https://freesound.org/s/130515/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Grenade Launcher",
+"author": "freesound.org #163458",
+"url": "https://freesound.org/s/163458/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Long Metal Creak",
+"author": "freesound.org #238289",
+"url": "https://freesound.org/s/238289/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "FX_NOISY_METAL_DOOR_OPEN.wav",
+"author": "freesound.org #238891",
+"url": "https://freesound.org/s/238891/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Civilian Stun Gun 1/2 second zap",
+"author": "freesound.org #265247",
+"url": "https://freesound.org/s/265247/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Motor 2 TASCAM_0245.wav",
+"author": "freesound.org #334173",
+"url": "https://freesound.org/s/334173/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "hit - glass - window 01.wav",
+"author": "freesound.org #406261",
+"url": "https://freesound.org/s/406261/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Air compessor pumping up pressure",
+"author": "freesound.org #455305",
+"url": "https://freesound.org/s/455305/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "fire crackling loop.wav",
+"author": "freesound.org #650574",
+"url": "https://freesound.org/s/650574/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "S31-15 Shooting gallery; hitting metal targets.wav",
+"author": "freesound.org #675951",
+"url": "https://freesound.org/s/675951/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "small moving metallic part",
+"author": "freesound.org #725813",
+"url": "https://freesound.org/s/725813/",
+"licence": "CC0"
+},
+{
+"part": "sound",
+"title": "Ice - Lake fractures",
+"author": "freesound.org #737896",
+"url": "https://freesound.org/s/737896/",
+"licence": "CC0"
 }
 ]
