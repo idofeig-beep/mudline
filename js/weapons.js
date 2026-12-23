@@ -83,7 +83,7 @@ export class Arsenal {
     const k = clamp(T / clamp(2.4 + D / 210, 2.6, 8.5), .6, 4); this.add({ type: 'arc', d, u, team: u.team, p: V(m.x, m.y, m.z), v, k, T: T / k, life: T / k + 3, tgt, view: d.rocket ? 'missile' : d.cal < 100 ? 'bomb' : null, scale: d.rocket ? 2.2 : 1, trail: war.fx.trail(d.rocket ? 'missile' : 'lob'), at: V(tx, at.y, tz) }); return { x: tx, z: tz, T: T / k };
   }
   add(p) { p.id = this.id++; p.t = 0; p.life = p.life || 9; this.shots.push(p); this.war.view?.addShot(p); return p; }
-  throwGrenade(u, from, at) { const T = clamp(Math.hypot(at.x - from.x, at.z - from.z) / 15, .8, 1.9); this.add({ type: 'nade', d: { blast: [6.5, 125], power: 1, pen: 6, cal: 40 }, u, team: u.team, p: from, v: V((at.x - from.x) / T, (at.y - from.y) / T + G * T / 2, (at.z - from.z) / T), fuse: T + .7 + this.war.rnd() * .8, life: 6, view: 'grenade' }); }
+  throwGrenade(u, from, at, pack) { const T = clamp(Math.hypot(at.x - from.x, at.z - from.z) / 15, .8, 1.9); this.add({ type: 'nade', d: pack ? { blast: [6.5, 560], power: 9, pen: 34, cal: 90 } : { blast: [6.5, 125], power: 1, pen: 6, cal: 40 }, u, team: u.team, p: from, v: V((at.x - from.x) / T, (at.y - from.y) / T + G * T / 2, (at.z - from.z) / T), fuse: T + .7 + this.war.rnd() * .8, life: 6, view: 'grenade' }); }
 
   // ------------------------------------------------------------------ simulation step
   step(dt) {

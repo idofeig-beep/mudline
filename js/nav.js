@@ -1,6 +1,6 @@
 // Navigation (weighted A* on a 4 m grid, one cost layer per movement kind), reachable regions, and cover search.
 export const NC = 4, NN = 480, NO = -960;                       // 480 x 480 cells over [-960,960): ships may circle outside the playable square
-const KINDS = ['foot', 'wheel', 'track', 'amphib', 'boat', 'ship'];
+const KINDS = ['foot', 'wheel', 'track', 'amphib', 'boat', 'ship', 'swim']; // swim: soldiers, who walk where they can and swim where they must
 const DI = [1, -1, 0, 0, 1, 1, -1, -1], DJ = [0, 0, 1, -1, 1, -1, 1, -1], DL = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
 
 export function createNav(map, solids, world) {
@@ -32,11 +32,11 @@ export function createNav(map, solids, world) {
         if (d < .75 && s < .42 && !hard) w = (1.5 - road * .62) + mud * 1.6 + s * 3 + trunks * 1.3 + big * .5;
         if (d < 1.15 && s < .62 && !hard) t = (1.25 - road * .4) + mud * .8 + s * 2 + trunks * .7 + big * .4;
       }
-      if (!hard && s < .6) a = d > .8 ? 1.5 : (1.25 - road * .3) + s * 2 + trunks * .7 + big * .4;
+      if (!hard && s < (d > -2.5 ? 1.1 : .6)) a = d > .8 ? 2.6 : (1.25 - road * .3) + s * 2 + trunks * .7 + big * .4;
     }
     if (dk > 0 && d > .8) a = 1.6;
     if (d > .7 && !hard) b = 1 + (d < 1.8 ? 1.2 + (d < 1 ? 1.5 : 0) : 0) + big * .5;
-    cost.foot[c] = f; cost.wheel[c] = w; cost.track[c] = t; cost.amphib[c] = a; cost.boat[c] = b;
+    cost.foot[c] = f; cost.wheel[c] = w; cost.track[c] = t; cost.amphib[c] = a; cost.boat[c] = b; cost.swim[c] = f || (d > .5 && !foot ? 5 : 0);
   }
   function buildShips() { // distance to water too shallow for a ship (2.8 m)
     const D = clear5, big = 1e6; for (let c = 0; c < N; c++) D[c] = wet5[c] && deck[c] === 0 ? big : 0;
@@ -76,18 +76,18 @@ export function createNav(map, solids, world) {
   const extra = new Float32Array(N), exStamp = new Uint32Array(N); const cache = new Map();
   function segCost(C, x0, z0, x1, z1) { // sum of cost along a straight line, 0 when blocked
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 1.6)); let s = 0; for (let i = 0; i <= n; i++) { const t = i / n, c = C[cell(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)]; if (!c) return 0; s += c; } return s / (n + 1) * L; }
-  function path(kind, x0, z0, x1, z1, { avoid = null, maxNodes = 60000 } = {}) {
+  function path(kind, x0, z0, x1, z1, { avoid = null, maxNodes = kind === 'swim' || kind === 'amphib' ? 170000 : 60000 } = {}) {
     const C = cost[kind]; regReady(kind); const a = nearest(kind, x0, z0, 28); if (!a) return null; const R = reg[kind][cell(a.x, a.z)], b = nearest(kind, x1, z1, 36, R); if (!b) return null;
     const S = cell(a.x, a.z), T = cell(b.x, b.z), key = avoid && avoid.length ? null : kind + S + '_' + T + '_' + version; if (key && cache.has(key)) { const p = cache.get(key); return p.map(q => ({ x: q.x, z: q.z })); }
     gen++; if (avoid) for (const v of avoid) { const r = v.r; for (let j = ci(v.z - r); j <= ci(v.z + r); j++) for (let i = ci(v.x - r); i <= ci(v.x + r); i++) { const c = j * NN + i, d = Math.hypot(cx(c) - v.x, cz(c) - v.z); if (d < r + 2) { if (exStamp[c] !== gen) { exStamp[c] = gen; extra[c] = 0; } extra[c] += (v.cost ?? 4) * (1 - d / (r + 2) * .6); } } }
-    const ti = T % NN, tj = T / NN | 0, far = Math.hypot(ti - S % NN, tj - (S / NN | 0)), W = (1.12 + .33 * Math.min(1, Math.max(0, far - 30) / 90)) * (kind === 'wheel' || kind === 'track' ? .92 : 1), H = c => { const i = Math.abs(c % NN - ti), j = Math.abs((c / NN | 0) - tj); return W * (i > j ? i + .4142 * j : j + .4142 * i); };
+    const ti = T % NN, tj = T / NN | 0, far = Math.hypot(ti - S % NN, tj - (S / NN | 0)), W = (1.12 + .33 * Math.min(1, Math.max(0, far - 30) / 90)) * (kind === 'wheel' || kind === 'track' ? .92 : kind === 'swim' || kind === 'amphib' ? 1.2 : 1), H = c => { const i = Math.abs(c % NN - ti), j = Math.abs((c / NN | 0) - tj); return W * (i > j ? i + .4142 * j : j + .4142 * i); };
     hl = 0; g[S] = 0; from[S] = -1; stamp[S] = gen; push(S, H(S)); let n = 0, found = false;
     while (hl) { const c = pop(); if (closed[c] === gen) continue; closed[c] = gen; if (c === T) { found = true; break; } if (++n > maxNodes) break; const i = c % NN, j = c / NN | 0, gc = g[c];
       for (let q = 0; q < 8; q++) { const p = i + DI[q], o = j + DJ[q]; if (p < 0 || o < 0 || p >= NN || o >= NN) continue; const e = o * NN + p, ce = C[e]; if (!ce || closed[e] === gen) continue; if (q > 3 && (!C[j * NN + p] || !C[o * NN + i])) continue; const ng = gc + DL[q] * (.5 * (C[c] + ce) + (exStamp[e] === gen ? extra[e] : 0)); if (stamp[e] !== gen || ng < g[e]) { stamp[e] = gen; g[e] = ng; from[e] = c; push(e, ng + H(e)); } } }
     if (!found) return null;
     const pts = []; for (let c = T; c >= 0; c = from[c]) pts.push(c); pts.reverse();
     // string pulling, never making the route more expensive; keep bridge crossings on the centre line
-    const P = pts.map(c => ({ x: cx(c), z: cz(c), d: kind === 'foot' || kind === 'wheel' || kind === 'track' ? Math.max(0, deck[c]) : 0, g: g[c] * NC })); P[0].x = a.x; P[0].z = a.z; P[P.length - 1].x = b.x; P[P.length - 1].z = b.z;
+    const P = pts.map(c => ({ x: cx(c), z: cz(c), d: kind === 'foot' || kind === 'swim' || kind === 'wheel' || kind === 'track' ? Math.max(0, deck[c]) : 0, g: g[c] * NC })); P[0].x = a.x; P[0].z = a.z; P[P.length - 1].x = b.x; P[P.length - 1].z = b.z;
     const Q = []; for (let i = 0; i < P.length; i++) { const d = P[i].d; if (d) { let e = i; while (e + 1 < P.length && P[e + 1].d === d) e++; const br = world.bridges[d - 1]; const ends = i > 0 || e < P.length - 1; if (ends) { const L = Math.hypot(br.bx - br.ax, br.bz - br.az), ux = (br.bx - br.ax) / L, uz = (br.bz - br.az) / L, pr = q => Math.max(0, Math.min(L, (q.x - br.ax) * ux + (q.z - br.az) * uz)), s0 = pr(P[i]), s1 = pr(P[e]); Q.push({ x: br.ax + ux * s0, z: br.az + uz * s0, g: P[i].g, pin: 1 }, { x: br.ax + ux * s1, z: br.az + uz * s1, g: P[e].g, pin: 1 }); i = e; continue; } } Q.push(P[i]); }
     const o = []; let i = 0; while (i < Q.length - 1) { let k = i + 1; for (let s = i + 2; s < Q.length && s < i + 26; s++) { if (Q[s - 1].pin && s - 1 > i) break; if (avoid && s > i + 6) break; const sc = segCost(C, Q[i].x, Q[i].z, Q[s].x, Q[s].z); if (sc && sc <= (Q[s].g - Q[i].g) * 1.03 + .6) k = s; } i = k; o.push({ x: Q[i].x, z: Q[i].z }); }
     if (!o.length) o.push({ x: b.x, z: b.z });
