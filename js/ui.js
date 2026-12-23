@@ -190,7 +190,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const vdSet = v => { R.setView?.(v); for (const b of $('sVd').children) b.classList.toggle('on', +b.dataset.v === v); }; $('sVd').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.set('vd', b.dataset.v); vdSet(+b.dataset.v); }; vdSet(+store.get('vd', 1));
   const mkMark = () => { for (const b of $('sMk').children) b.classList.toggle('on', (b.dataset.k === '1') === mkOn); for (const b of $('sHp').children) b.classList.toggle('on', (b.dataset.k === '1') === hpOn); }; $('sHp').onclick = e => { const b = e.target.closest('button'); if (!b) return; hpOn = b.dataset.k === '1'; store.set('hp', b.dataset.k); mkMark(); }; $('sMk').onclick = e => { const b = e.target.closest('button'); if (!b) return; mkOn = b.dataset.k === '1'; store.set('mk', b.dataset.k); mkMark(); }; mkMark();
   const range = (id, d, f) => { const r = $(id), go = () => { r.style.setProperty('--v', r.value / r.max * 100 + '%'); f(+r.value); }; r.value = store.get(id, d); r.oninput = () => { store.set(id, r.value); audio.unlock(); go(); }; go(); };
-  range('sV', .8, v => audio.setVolume(v)); range('sB', .5, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
+  range('sV', .8, v => audio.setVolume(v)); range('sB', .15, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
   function applyOwn() { try { for (const [k, v] of Object.entries(JSON.parse(store.get('o', '{}')))) R.setOption?.(k, v); } catch {} optMarks(); }
 
   /* ---- keys ---- */

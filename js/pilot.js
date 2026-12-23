@@ -88,7 +88,7 @@ export function jetGuns(u) {
   const P = u.pilot, war = u.war, A = war.arsenal, w = u.w[P.w] || u.w[0], d = w.def; u.target = P.lock.u; if (!P.fire || !u.ready(w)) return; const m = u.muzzle(w.id), off = u.nose(P.aim);
   if (d.type === 'bomb') { const at = drop(u); A.shoot(u, w, m, at, 0, null); A.shots[A.shots.length - 1].at = { x: at.x + (war.rnd() - .5) * 4, y: at.y, z: at.z + (war.rnd() - .5) * 4 }; u.spent(w); pace(u, w); u.view?.shot('bomb', w.mag); P.fire = false; return; }
   if (d.type === 'missile') { const t = quarry(P, d); if (!t) return; A.shoot(u, w, m, P.aim, .02, t); const b = A.shots[A.shots.length - 1]; b.v.x += u.vel.x * .8; b.v.y += u.vel.y * .8; b.v.z += u.vel.z * .8; u.spent(w); pace(u, w); w.next = war.time + 1; P.lock.t = 0; u.view?.shot(w.id, w.mag); return; }
-  let at = P.aim; if (off > .16) { const c = Math.cos(u.pitch); at = { x: m.x + Math.sin(u.yaw) * c * 500, y: m.y - Math.sin(u.pitch) * 500, z: m.z + Math.cos(u.yaw) * c * 500 }; } if (w.id === 'gau8' && w.burst <= 0) war.audio.play('gatling', u.pos, { vol: 1.4 }); A.shoot(u, w, m, at, d.err * .7, null); u.spent(w); pace(u, w); u.view?.shot(w.id);
+  let at = P.aim; if (off > .16) { const c = Math.cos(u.pitch); at = { x: m.x + Math.sin(u.yaw) * c * 500, y: m.y - Math.sin(u.pitch) * 500, z: m.z + Math.cos(u.yaw) * c * 500 }; } A.shoot(u, w, m, at, d.err * .7, null); u.spent(w); pace(u, w); u.view?.shot(w.id);
 }
 
 // ------------------------------------------------------------------ the racing drone: fly it into something
