@@ -9,7 +9,7 @@ import { clamp } from './rigmath.js';
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
 export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 900, blackhawk: 780, chinook: 960, f22: 800, su35: 950, a10: 1300, reaper: 900, fpv: 150, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
 const CARGO = {}; // what a transport is worth without the soldiers inside: they are paid for when they fall themselves
-export const START = 2500, BASE = 14, FLAG = 8, CAP = 44;
+export const START = 2500, BASE = 14, FLAG = 8, CAP = 80;
 /** upgrades: price of the first level, how much dearer every next one is, what it does (n = level it will have) */
 export const UPS = [
   { id: 'supply', group: 'Money', name: 'Supply line', max: 6, cost: 350, k: 1.38, text: n => `Brings $${4 * n} more every second.` },
@@ -68,8 +68,8 @@ export function createModes(war) {
   /** money per second: always something, more for every flag */
   const income = t => { if (G.out[t] < 0) return 0; const f = G.kind === 'conquest' ? BASE + FLAG * flags(t) : BASE + 2; const s = f + 4 * lvl(t, 'supply'); return t === G.team || G.kind !== 'conquest' ? s : s * G.lv.pay; };
   const count = t => { let n = 0; for (const u of war.units) if (u.team === t && u.alive && !u.guest && u.def.id !== 'hq' && u.def.id !== 'crew') n += 1 + (u.cargo?.length || 0); return n; };
-  /** how many soldiers and vehicles one side may have at once; every flag makes room for more */
-  const cap = (t = G.team) => G.kind === 'last' ? 48 : Math.min(52, (G.foes > 2 ? 20 : G.foes > 1 ? 24 : CAP - 10) + (G.foes > 1 ? 5 : 3) * flags(t));
+  /** how many soldiers and vehicles one side may have at once. With several enemies each of them gets fewer, or the battle would be too much for the computer */
+  const cap = (t = G.team) => t === G.team || G.kind === 'last' || G.foes < 2 ? CAP : G.foes === 2 ? 64 : 50;
   const earn = (t, n, why, pos) => { if (!(t in G.money) || !n) return; G.money[t] += n; G.made[t] += n; war.emit('earn', { team: t, amount: n, why, pos }); };
 
   // ------------------------------------------------------------------ where new units may arrive
@@ -106,7 +106,7 @@ export function createModes(war) {
   const BOSS = { 5: ['t90', 't90'], 10: ['merkava', 'hind'], 15: ['merkava', 'merkava', 'apache'], 20: ['abrams', 'abrams', 'merkava', 'a10', 'apache'] };
   function startWave(early) {
     const w = G.wave; if (w.on || G.over) return; if (early && w.next > 3) earn(G.team, Math.round(w.next * 5), 'early'); const n = ++w.n; w.on = true; w.t = war.time; const foe = G.teams[1], v = Math.max(0, n - 4); Object.assign(war.mods[foe], { armor: .945 ** v, plate: .945 ** v, dmg: 1 + .07 * v }); /* later waves bring veterans */ let B = (420 + 360 * n + 125 * n * n) * G.lv.wave; const list = []; const boss = BOSS[n] || (n > 20 && n % 5 === 0 ? BOSS[20] : null); if (boss) for (const id of boss) { list.push(id); B -= COST[id] * .6; }
-    const P = WAVES.filter(q => q[0] <= n); let air = 0; for (let i = 0; i < 90 && B > 60 && list.length < 52; i++) { let s = 0; for (const q of P) s += q[1] * (q[0] === n ? 2 : 1); let r = rnd() * s, p = P[0]; for (const q of P) { r -= q[1] * (q[0] === n ? 2 : 1); if (r <= 0) { p = q; break; } } const c = p[2].reduce((a, id) => a + COST[id], 0); if (c > B * 1.15 && c > 330 || c < B * .035 && rnd() < .75) continue; const fl = war.spec[p[2][0]].kind === 'air'; if (fl && ++air > 1 + n / 4) continue; for (const id of p[2]) list.push(id); B -= c; }
+    const P = WAVES.filter(q => q[0] <= n); let air = 0; for (let i = 0; i < 90 && B > 60 && list.length < 76; i++) { let s = 0; for (const q of P) s += q[1] * (q[0] === n ? 2 : 1); let r = rnd() * s, p = P[0]; for (const q of P) { r -= q[1] * (q[0] === n ? 2 : 1); if (r <= 0) { p = q; break; } } const c = p[2].reduce((a, id) => a + COST[id], 0); if (c > B * 1.15 && c > 330 || c < B * .035 && rnd() < .75) continue; const fl = war.spec[p[2][0]].kind === 'air'; if (fl && ++air > 1 + n / 4) continue; for (const id of p[2]) list.push(id); B -= c; }
     const k = Math.min(3, 1 + (n > 2) + (n > 6)), D = w.dirs = []; for (let i = 0; i < 30 && D.length < k; i++) { const q = G.ways[Math.floor(rnd() * G.ways.length)]; if (!D.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 150)) D.push(q); } if (!D.length) D.push(G.ways[0]); list.sort((a, b) => (war.spec[b].spd > 10) - (war.spec[a].spd > 10)); w.queue = list.map((id, i) => ({ id, d: D[i % D.length], t: war.time + 1 + Math.floor(i / (4 + n * .5)) * 5 })); w.size = list.length; war.emit('wave', { n, dirs: D, boss: !!boss, size: list.length, foe });
   }
   /** where ships of the enemy appear: open water the ships of the base can reach, 330 to 480 m out */

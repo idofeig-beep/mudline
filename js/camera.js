@@ -24,8 +24,10 @@ export function createCam({ R, world, dom }) {
   };
   // ------------------------------------------------------------------ input
   const user = () => { if (dir) { cam.director(false); cam.onUser?.('director'); } }, typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
-  addEventListener('keydown', e => { if (typing(e) || e.ctrlKey || e.metaKey || cam.rig) return; keys.add(e.code); if (e.code.startsWith('Arrow') && cam.enabled) { e.preventDefault(); if (dir) { keys.delete(e.code); if (!e.repeat) cam.place(e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0); return; } user(); fly = null; return; } if (/^Key[WASDQE]/.test(e.code)) { user(); if (unit) { cam.follow(null); cam.onUser?.('follow'); const eu = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); look.yaw = look.ty = wrap(eu.y - PI); look.pitch = look.tp = eu.x; pos.copy(c.position); } fly = null; } });
-  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); btn = -1; cam.dragging = false; });
+  addEventListener('keydown', e => { if (typing(e) || e.ctrlKey || e.metaKey || cam.rig || !document.hasFocus()) return; keys.add(e.code); if (e.code.startsWith('Arrow') && cam.enabled) { e.preventDefault(); if (dir) { keys.delete(e.code); if (!e.repeat) cam.place(e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0); return; } user(); fly = null; return; } if (/^Key[WASDQE]/.test(e.code)) { user(); if (unit) { cam.follow(null); cam.onUser?.('follow'); const eu = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); look.yaw = look.ty = wrap(eu.y - PI); look.pitch = look.tp = eu.x; pos.copy(c.position); } fly = null; } });
+  addEventListener('keyup', e => keys.delete(e.code)); // a key let go in another tab is never reported here, so every key counts as released when the page is left, comes back or stood still
+  let seenAt = 0; cam.release = () => { keys.clear(); btn = -1; cam.dragging = false; turnX = turnY = dolly = 0; vel.set(0, 0, 0); }; for (const e of ['blur', 'focus', 'pagehide', 'pageshow']) addEventListener(e, cam.release); document.addEventListener('visibilitychange', cam.release);
+  /** true when the page was away since the last frame */ cam.away = () => { const n = performance.now(), a = seenAt && n - seenAt > 900 || document.hidden || !document.hasFocus(); seenAt = n; return a; };
   dom.addEventListener('contextmenu', e => e.preventDefault());
   dom.addEventListener('pointerdown', e => { if (e.button !== 2 && e.button !== 1 && !(e.button === 0 && cam.leftLook)) return; btn = e.button; sx = e.clientX; sy = e.clientY; moved = 0; cam.dragging = false; try { dom.setPointerCapture(e.pointerId); } catch { } });
   dom.addEventListener('pointermove', e => { if (btn < 0) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = e.clientX; sy = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved > 5) cam.dragging = true; if (!cam.dragging) return; if (dir) { const D = dir; grab(D); D.my.ty -= dx * .0058; D.my.tp = clamp(D.my.tp + dy * .0046, -.1, 1.4); return; } const k = .0042 * (c.fov / 50) * Math.min(1.4, 900 / innerHeight); if (unit) { orb.ty -= dx * k * 1.2; orb.tp = clamp(orb.tp + dy * k, -.12, 1.35); orb.free = 4; } else { look.ty -= dx * k; look.tp = clamp(look.tp - dy * k, -1.5, 1.35); } });
@@ -102,7 +104,7 @@ export function createCam({ R, world, dom }) {
   /** true while the picture hangs on a unit: then the camera moves after the units have moved, or it would tremble */
   Object.defineProperty(cam, 'late', { get: () => (dir ? !!dir.my : !!unit) && !cam.rig });
   cam.update = dt => {
-    dt = Math.min(dt, .1); t += dt; if (cam.rig) { cam.rig.pre(dt); return; } if (dir) { direct(dt); return; }
+    dt = Math.min(dt, .1); t += dt; if (cam.away() && keys.size) cam.release(); if (cam.rig) { cam.rig.pre(dt); return; } if (dir) { direct(dt); return; }
     { // arrow keys turn the view (or circle the followed unit); they speed up and stop softly
       const on = cam.enabled, a = (on && keys.has('ArrowRight') ? 1 : 0) - (on && keys.has('ArrowLeft') ? 1 : 0), b = (on && keys.has('ArrowUp') ? 1 : 0) - (on && keys.has('ArrowDown') ? 1 : 0), k = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.8 : 1;
       turnX += (a * 1.5 * k - turnX) * damp(a ? 7 : 12, dt); turnY += (b * 1.05 * k - turnY) * damp(b ? 7 : 12, dt);

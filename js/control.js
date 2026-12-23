@@ -21,7 +21,7 @@ export function createControl(o) {
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === cv) { lostAt = 0; return; } if (u && !B.contains('menu')) { btn = {}; keys.clear(); if (document.hasFocus()) let_go(); else lostAt = 1; } });
 
   // ------------------------------------------------------------------ input
-  addEventListener('blur', () => { keys.clear(); btn = {}; });
+  const free = () => { keys.clear(); btn = {}; if (P) P.hold = false; }; let seenAt = 0; for (const e of ['blur', 'focus', 'pagehide', 'pageshow']) addEventListener(e, free); document.addEventListener('visibilitychange', free);
   // a second button pressed or let go while another is held only arrives as a pointermove, so the state is read from `buttons`
   const sync = e => { const b = e.buttons; btn[0] = !!(b & 1); btn[2] = !!(b & 2); };
   addEventListener('pointermove', e => { if (!u || B.contains('menu')) return; sync(e); const k = .0021 * (C.fov / 50) * (o.sens?.() ?? 1), dx = clamp(e.movementX || 0, -300, 300), dy = clamp(e.movementY || 0, -300, 300); if (art && z > .3) { const s = artH * .0024; art.x += (-Math.cos(yaw) * dx + -Math.sin(yaw) * dy) * s; art.z += (Math.sin(yaw) * dx + -Math.cos(yaw) * dy) * s; return; } yaw = wrap(yaw - dx * k); pitch = clamp(pitch - dy * k, u.def.jet || bigMan() ? -1.35 : -1.25, u.def.jet || bigMan() ? 1.35 : u.def.kind === 'sea' ? .9 : 1.15); }, true);
@@ -38,6 +38,7 @@ export function createControl(o) {
 
   // ------------------------------------------------------------------ before the battle step: wishes
   function pre(dt) {
+    { const n = performance.now(); if (document.hidden || !document.hasFocus()) free(); else if (seenAt && n - seenAt > 900) keys.clear(); seenAt = n; } // the page was away: nothing counts as held
     if (!u.alive || u.down) { P.mx = P.mz = P.fwd = P.turn = P.up = 0; P.fire = P.zoom = false; return; } const K = k => keys.has(k), f = (K('KeyW') || K('ArrowUp') ? 1 : 0) - (K('KeyS') || K('ArrowDown') ? 1 : 0), s = (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0), l = Math.hypot(f, s) || 1; look(); P.yaw = yaw; P.dir.x = dir.x; P.dir.y = dir.y; P.dir.z = dir.z; P.fwd = f; P.turn = -s; P.side = s; P.up = (K('Space') ? 1 : 0) - (K('KeyC') || K('ControlLeft') ? 1 : 0); P.run = K('ShiftLeft') || K('ShiftRight'); P.mx = (Math.sin(yaw) * f - Math.cos(yaw) * s) / l; P.mz = (Math.cos(yaw) * f + Math.sin(yaw) * s) / l; P.fire = !!btn[0]; P.zoom = !!btn[2]; if (u.def.jet) P.thr = clamp(P.thr + f * dt * .5, .55, P.run ? 1.55 : 1.3);
     // what lies under the crosshair
     const c = C.position, w = u.w[P.w], skip = z > .6 && !(art) ? .5 : Math.hypot(c.x - u.pos.x, c.y - u.pos.y - (man() ? 1.4 : 1), c.z - u.pos.z) + (man() ? .2 : u.def.kind === 'sea' ? u.def.size[1] * .6 : u.def.size[1] * .45), ox = c.x + dir.x * skip, oy = c.y + dir.y * skip, oz = c.z + dir.z * skip, h = world.ray(ox, oy, oz, dir.x, dir.y, dir.z, 1500), t = h ? h.t : 900, e = A.sweep(ox, oy, oz, ox + dir.x * t, oy + dir.y * t, oz + dir.z * t, u, .05), k = e ? t * e.t : t; P.aim.x = ox + dir.x * k; P.aim.y = oy + dir.y * k; P.aim.z = oz + dir.z * k; P.over = e?.u && e.u.alive ? e.u : null; { const q = P.over || h?.kind === 'water' ? 1.2 : .4; P.mark.x = P.aim.x + dir.x * q; P.mark.y = P.aim.y + dir.y * q; P.mark.z = P.aim.z + dir.z * q; }
