@@ -5,7 +5,6 @@ import * as MD from './models.js';
 import { getBody, freeBody } from './bodies.js';
 import { job, breathe } from './work.js';
 import { clamp } from './rigmath.js';
-import { multiply } from './future-views.js';
 
 const WOOD = ['#4f5636', '#2b3223', '#4d3f2b'], OLIVE = ['#4b5136', '#434a31', '#535939'], GREY = ['#777f83', '#646c71', '#858d90'], NAVY = ['#6f7a80', '#66727a', '#78838a'];
 // Recognition marks. A ring is a painted band around the shape; a mark is a stencil (chevron, roundel, bars, number...)
@@ -44,8 +43,8 @@ export const VEH = {
   hound: { gain: 2, bands: [mark('slab', 'T', 0, 1.2, .55, .3, .5, .3)], dirtH: .75, detailScale: 1.6 },
   sentinel: { gain: 1.4, bands: [mark('bars', 'T', 0, 3.6, -.9, .9, .7, .9), ring(1.32, .05, 3.1, 1.2, .9)], dirtH: 1.1, detailScale: 1 },
   glider: { gain: 1.2, panel: .8, bands: [...sides('chevron', 2.5, 1.85, -.8, 1.0, .75, .5), ...sides('number', 1.35, 2.9, -.9, 1.2, .5, .5), mark('roundel', 'T', 0, 3.3, -1.5, .9, .9, .5), ring(2.35, .09, 1.6, 3, .9)], dirtH: 1.3, detailScale: .8 },
-  wasp: { gain: 2, bands: [ring(.02, .05, .1, .3, .4)], dirtH: -9, dirt: .3, detailScale: 3, detailAmp: .16 },
-  manta: { gain: 1.1, bands: [mark('roundel', 'T', 1.75, .5, -1.7, .85, .85, .8), mark('roundel', 'T', -1.75, .5, -1.7, .85, .85, .8), mark('roundel', 'B', 0, 0, 0, .01, .01, .01), box([4.0, .4, -2.9], [.16, 1, 1.4]), box([-4.0, .4, -2.9], [.16, 1, 1.4]), ring(3.7, .10, .2, .8, 1)], dirtH: -9, dirt: .35, detailAmp: .14 },
+  juggernaut: { gain: 1.25, bands: [...sides('chevron', 1.75, 4.75, -.1, .9, .7, .5), mark('slab', 'F', 0, 5.0, 2.2, .7, .14, .6)], dirtH: 1.9, detailScale: .8 },
+  manta: { gain: 1.2, bands: [mark('roundel', 'T', 0, 1.1, -1.6, 1.5, 1.5, .5), mark('slab', 'T', 3.0, .9, -2.2, .5, 1.8, .5), mark('slab', 'T', -3.0, .9, -2.2, .5, 1.8, .5), ...sides('number', 1.1, .2, 1.6, 1.7, .6, .8)], dirtH: -9, dirt: .3, detailScale: .8, detailAmp: .14 },
   halo: { gain: 1.25, panel: 1.0, bands: [{ g: 1, c: [0, .2, 9.6], h: [1.3, 1.3, .16], r: [0, 0, 0] }, ...sides('number', 7.9, .2, 0, 2.2, .9, 1.2)], dirtH: -9, dirt: .5, detailScale: .5, detailAmp: .2 },
   fpv: { gain: 1.18, bands: [{ g: 1, c: [0, 0, .32], h: [.2, .2, .025], r: [0, 0, 0] }, { g: 0, c: [0, .05, -.1], h: [.6, .5, .035], r: [0, 0, 0] }], dirtH: -9, dirt: 0, detailScale: 6, detailAmp: .1 },
 };
@@ -60,7 +59,7 @@ export function loadVehicle(name) {
   let e = types.get(name); if (!e) { types.set(name, e = { t: null, p: null }); e.p = job(() => build(name)).then(t => e.t = t); e.p.catch(() => types.delete(name)); } return e.p;
 }
 async function build(name) {
-  await MD.initMaterials(); const V = VEH[name], [bin0, S] = await Promise.all([MD.loadBin(V.bin || name), MD.loadBin('stow')]), bin = bin0.meta.copies ? multiply(bin0, bin0.meta.copies) : bin0; stowPlan = stowPlan || await (await fetch(new URL('../assets/units/stow.json', import.meta.url))).json(); await breathe(true);
+  await MD.initMaterials(); const V = VEH[name], [bin0, S] = await Promise.all([MD.loadBin(V.bin || name), MD.loadBin('stow')]), bin = bin0; stowPlan = stowPlan || await (await fetch(new URL('../assets/units/stow.json', import.meta.url))).json(); await breathe(true);
   const m = bin.meta, b = m.box, r = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]) / 2 * 1.08, cy = (b[0][1] + b[1][1]) / 2, parts = [...m.parts], ix = Object.fromEntries(parts.map((p, i) => [p.n, i])), G = bin.geo, V0 = G.position.count;
   const items = (stowPlan[name]?.items || []).map(q => ({ ...q })), grp = S.meta.groups; let add = 0; const map = new Map();
   for (const it of items) { map.clear(); it.v0 = V0 + add; it.r = grp[it.k].map(li => { const [s0, c] = S.lods[li], o = new Uint32Array(c); for (let i = 0; i < c; i++) { const a = S.index[s0 + i]; let j = map.get(a); if (j === undefined) map.set(a, j = it.v0 + map.size); o[i] = j; } return o; }); it.v = Uint32Array.from(map.keys()); add += it.v.length; await breathe(); }

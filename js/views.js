@@ -9,7 +9,7 @@ import { VEH, loadVehicle, vehicleReady, setUploader, Vehicle, disc } from './ve
 import { getBody, freeBody, stock, setPrime, made } from './bodies.js';
 import { startPlaying, breathe } from './work.js';
 import { createContact } from './contact.js';
-import { createFutureViews, spread } from './future-views.js';
+import { createFutureViews } from './future-views.js';
 import { clamp, wrap, lerp, damp, smooth } from './rigmath.js';
 
 // effect emitters keep a plain {x,y,z}
@@ -69,7 +69,7 @@ export async function createViews(war, onProgress) {
   }
 
   // ================================================================== machines, aircraft, ships
-  const LOOPS = { abrams: ['tank_engine', 'tank_tracks'], merkava: ['tank_engine', 'tank_tracks'], t90: ['tank_engine', 'tank_tracks'], cv90: ['tank_engine', 'tank_tracks'], gepard: ['tank_engine', 'tank_tracks'], howitzer: ['tank_engine', 'tank_tracks'], btr: ['truck_engine'], matv: ['truck_engine'], sam: ['truck_engine'], himars: ['truck_engine'], apache: ['heli_main'], hind: ['heli_main'], blackhawk: ['heli_main'], chinook: ['heli_main'], f22: ['jet_loop'], su35: ['jet_loop'], a10: ['jet_loop'], reaper: ['prop_drone'], fpv: ['fpv_buzz'], destroyer: ['ship_engine'], submarine: [], gunboat: ['boat_engine'], rhib: ['boat_engine'], strider: ['walker_hum'], hound: ['servo_run'], sentinel: ['walker_hum'], glider: ['hover_hum'], wasp: ['fpv_buzz'], manta: ['jet_loop'], halo: ['halo_hum'] };
+  const LOOPS = { abrams: ['tank_engine', 'tank_tracks'], merkava: ['tank_engine', 'tank_tracks'], t90: ['tank_engine', 'tank_tracks'], cv90: ['tank_engine', 'tank_tracks'], gepard: ['tank_engine', 'tank_tracks'], howitzer: ['tank_engine', 'tank_tracks'], btr: ['truck_engine'], matv: ['truck_engine'], sam: ['truck_engine'], himars: ['truck_engine'], apache: ['heli_main'], hind: ['heli_main'], blackhawk: ['heli_main'], chinook: ['heli_main'], f22: ['jet_loop'], su35: ['jet_loop'], a10: ['jet_loop'], reaper: ['prop_drone'], fpv: ['fpv_buzz'], destroyer: ['ship_engine'], submarine: [], gunboat: ['boat_engine'], rhib: ['boat_engine'], strider: ['walker_hum'], hound: ['servo_run'], sentinel: ['walker_hum'], glider: ['hover_hum'], juggernaut: ['walker_hum'], manta: ['jet_loop'], halo: ['halo_hum'] };
   class VehView {
     constructor(u) { this.u = u; this.d = u.def; this.near = false; this.fresh = false; this.dist = 1e9; this.loops = null; this.burn = 0; this.smokeK = 0; this.susp = []; this.g = new T.Vector3(); this.q = new T.Quaternion(); this.trail = null; this.sy = 0; this.lag = 0; const t0 = vehicleReady(u.def.id), dressUp = t => { if (this.gone) return; this.v = new Vehicle(t, colour(u.team), (u.id * .6180339 + .137) % 1); root.add(this.v.group); this.t = t; const m = t.meta; this.mz = m.muzzle || [0, u.def.h * .8, u.def.size[1]]; u.gunH = (m.parts.find(p => p.n === 'gun') || m.parts.find(p => p.n === 'turret') || { at: [0, u.def.h * .8, 0] }).at[1]; if (this.wr) this.applyWreck(); this.board(); this.update(0, 1); }; if (t0) dressUp(t0); else loadVehicle(u.def.id).then(dressUp).catch(e => console.error(e)); }
     // people sitting in open boats: helmsman, bow gunner and the squad that will land
@@ -108,7 +108,7 @@ export async function createViews(war, onProgress) {
         const n = Math.ceil(dt / .012), h = dt / (n || 1), K = u.track ? 70 : 95, C = u.track ? 5.5 : 7.5; for (let i = 0; i < n; i++) { this.vp += ((P - this.sp) * K - this.vp * C) * h; this.sp += this.vp * h; this.vr += (wrap(rl - this.sr) * K - this.vr * C) * h; this.sr += this.vr * h; this.vy += ((y - this.hy) * K * 1.5 - this.vy * C * 1.6) * h; this.hy += this.vy * h; } this.hy = clamp(this.hy, y - .1, y + .1);
         const soft = u.floating > .5 ? 0 : this.mud ? (u.track ? .075 : .095) : this.turf ? .04 : .015; this.sink = damp(this.sink, soft, 2.5, dt);
       } else { this.sp = damp(this.sp, P, 18, dt); this.sr = this.sr + wrap(rl - this.sr) * (1 - Math.exp(-18 * dt)); this.hy = y; }
-      this.g.set(lerp(p.x, q.x, al), this.hy - this.sink, lerp(p.z, q.z, al)); this.q.setFromEuler(e1.set(this.sp, this.y, this.sr, 'YXZ')); if (this.d.anim) FV.place(this);
+      this.g.set(lerp(p.x, q.x, al), this.hy - this.sink, lerp(p.z, q.z, al)); this.q.setFromEuler(e1.set(this.sp, this.y, this.sr, 'YXZ'));
     }
     update(dt, al) {
       const u = this.u, v = this.v, d = this.d, c = cam.position; if (!v || this.dead) return; this.place(dt, al); const D = this.dist = this.g.distanceTo(c) * (cam.fov / 50) / lodK, R0 = v.type.radius; this.near = D < 320; sph.center.copy(this.g); sph.radius = d.cull || R0 * 1.4; const was = this.vis; this.vis = D < 2600 && frustum.intersectsSphere(sph); v.lod = D < R0 * 6 + 8 ? 0 : D < R0 * 18 + 16 ? 1 : 2; v.U.uFar.value = D < R0 * 3 + 14 ? 0 : D < R0 * 6 + 30 ? 1 : 2; v.mesh.castShadow = D < R0 * 12 + 60; v.group.visible = this.vis || v.mesh.castShadow;
@@ -150,7 +150,7 @@ export async function createViews(war, onProgress) {
     update(dt, al) { frame++; lodK = clamp(R.options?.units ?? R.options?.trees ?? R.q?.trees ?? 1, .5, 1.5) * (1 + ((R.view ?? 1) - 1) * .4); contact.begin(); fx.rain?.hulls(war.units); if (live) { if (!stock('man', 16)) stock('veh', 5); } cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); for (const u of war.units) u.view?.update(dt, al); for (const u of war.dead) u.view?.update(dt, al); for (const p of war.arsenal.shots) if (p.mesh) this.syncShot(p); fx.beams?.shields(war.shields, al, war.time); contact.end(); },
     preload: async ids => { await Promise.all((ids || []).map(id => VEH[id] ? loadVehicle(id) : null)); },
     async ghost(id, team) { // translucent preview; userData.setOk(false) turns it red
-      const g = new T.Group(), c = colour(team).clone(), mats = []; let o, free; if (VEH[id]) { const t = await loadVehicle(id), v = new Vehicle(t, c, .331, true); if (t.meta.copies) spread(v); v.place(v1.set(0, 0, 0), q1.identity()); o = v.group; mats.push(v.mat); free = () => v.free(); }
+      const g = new T.Group(), c = colour(team).clone(), mats = []; let o, free; if (VEH[id]) { const t = await loadVehicle(id), v = new Vehicle(t, c, .331, true); v.place(v1.set(0, 0, 0), q1.identity()); o = v.group; mats.push(v.mat); free = () => v.free(); }
       else { const s = new Soldier(K, LOOKS[id] ? id : 'rifleman', c, .4, true); for (let i = 0; i < 6; i++) s.anim.update(1 / 30, 0, 0, 0, 0, () => 0); s.sync(0, 0, 0, 0); s.detail(1, true); o = s.group; mats.push(s.mat); free = () => s.free(); }
       o.traverse(m => { m.castShadow = false; m.frustumCulled = false; }); g.add(o); let gone = false; const ok = q => { for (const m of mats) { m.emissive.copy(q ? c : v3red); m.emissiveIntensity = q ? .22 : .8; } }; ok(true); g.userData.setOk = ok; g.userData.dispose = () => { if (!gone) { gone = true; free(); } }; this.lastGhost?.userData.dispose(); this.lastGhost = g; return g; },
     pools: made,

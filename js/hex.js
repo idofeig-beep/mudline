@@ -19,10 +19,10 @@ const local = (s, x, y, z) => { const X = x - s.x, Z = z - s.z, S = Math.sin(s.y
 /** which panel is at this place; -1 = none, or a gap */
 export function hexAt(s, x, y, z) { const W = s.hex.W, p = local(s, x, y, z), L = W.cells; let b = -1, bd = (W.a * 1.06) ** 2; if (!W.cap) { const k = Math.hypot(p[0], p[2]) || 1, q = (W.r * (1 - W.lean * (p[1] / s.h) ** 2)) / k; p[0] *= q; p[2] *= q; } const top = (s.up - .2) / .68 * W.n; for (let i = 0; i < L.length && i < top; i++) { const c = L[i], d = (c.x - p[0]) ** 2 + (c.y - p[1]) ** 2 + (c.z - p[2]) ** 2; if (d < bd) { bd = d; b = i; } } return b >= 0 && !s.hex.st[b] ? b : -1; }
 /** how many panels should be gone at this strength: the first hits only crack, the last third falls apart fast */
-const want = s => { const x = 1 - Math.max(0, s.hp) / s.max; return Math.min(s.hex.W.n - 1, Math.round(s.hex.W.n * .72 * Math.pow(Math.max(0, x - .06) / .94, 1.15))); };
+const want = s => { let x = 1 - Math.max(0, s.hp) / s.max; if (s.kind === 'cap') x = Math.max(0, x - .45) / .55; /* the big one only cracks at first and holds together until almost half of its strength is gone */ return Math.min(s.hex.W.n - 1, Math.round(s.hex.W.n * .72 * Math.pow(Math.max(0, x - .06) / .94, 1.15))); };
 /** a hit: the panel there cracks, and as the shield weakens those around the hit burst. Returns the panels that went */
 export function hexHit(s, x, y, z, k, now) {
-  const H = s.hex, W = H.W, p = local(s, x, y, z), D = W.cells.map((c, i) => [i, Math.hypot(c.x - p[0], c.y - p[1], c.z - p[2])]).filter(q => !H.st[q[0]]).sort((a, b) => a[1] - b[1]); const out = []; let n = want(s) - H.down; const big = k > (W.cap ? 260 : 130); if (big && n < 1 && D.length > 4) n = 1; // a tank shell always takes a piece with it
+  const H = s.hex, W = H.W, p = local(s, x, y, z), D = W.cells.map((c, i) => [i, Math.hypot(c.x - p[0], c.y - p[1], c.z - p[2])]).filter(q => !H.st[q[0]]).sort((a, b) => a[1] - b[1]); const out = []; let n = want(s) - H.down; const big = W.cap ? k > 400 && s.hp < s.max * .55 : k > 130; if (big && n < 1 && D.length > 4) n = 1; // a tank shell always takes a piece with it
   for (const [i, d] of D) { if (n > 0) { n--; H.st[i] = 1; H.down++; H.t[i] = now + d * .012; H.d[i] = 1; out.push(W.cells[i]); continue; } const f = Math.exp(-d / (W.a * (1.1 + Math.min(2.4, k / 160)))); if (f < .05) break; H.d[i] = Math.min(1, H.d[i] + f * Math.min(.9, .10 + k / 300)); } return out;
 }
 /** all of it goes, in a wave from the place of the last hit */
