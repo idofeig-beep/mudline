@@ -122,7 +122,9 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
   /* ---- time, light, film camera ---- */
   const LI = { golden: '<path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v2M4.5 8l1.4 1.4M19.500 8l-1.400 1.400"/>', day: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>', storm: '<path d="M7 15a4 4 0 1 1 .8-7.900A5 5 0 0 1 17.500 8.500 3.300 3.300 0 0 1 17 15M12 12l-2 4h3l-2 4"/>', night: '<path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/>' };
   function clock() { time.target = paused ? 0 : slow ? .25 : 1; $('bPause').innerHTML = svg(paused ? '<path fill="currentColor" d="M8 5l11 7-11 7z"/>' : '<path stroke-width="4" d="M8.500 6v12M15.500 6v12"/>'); $('bPause').dataset.tip = paused ? 'Play' : 'Pause'; $('bPause').classList.toggle('on', paused); $('bSlow').classList.toggle('on', slow); }
-  function setCine(on) { if (cine === on) return; cine = on; $('bCine').classList.toggle('on', on); B.toggle('cine', on); if (on) { if (pick) choose(pick); sel = hov = null; showTag(); bubble(null); } cam.director(on, war); }
+  function setCine(on) { if (cine === on) return; cine = on; $('bCine').classList.toggle('on', on); B.toggle('cine', on); if (on) { if (pick) choose(pick); sel = hov = null; showTag(); bubble(null); } cam.director(on, war); filmTip(on ? '<b>←</b> <b>→</b> other place &nbsp; <b>↑</b> <b>↓</b> other angle &nbsp; <b>C</b> or <b>WASD</b> exit' : '', 6); }
+  let ftT = 0; function filmTip(h, s) { clearTimeout(ftT); const e = $('film'); if (h) e.innerHTML = h; e.classList.toggle('on', !!h); if (h) ftT = setTimeout(() => e.classList.remove('on'), s * 1000); }
+  cam.onPlace = p => { const o = (war.world.outposts || []).map(o => ({ o, d: Math.hypot(o.x - p.x, o.z - p.z) })).sort((a, b) => a.d - b.d)[0], t = [...new Set(p.units.map(u => u.team))]; filmTip(`<b>${p.i} / ${p.n}</b> ${o && o.d < 150 ? o.o.name : 'In the field'} ${t.map(k => `<i style="--c:${T[k].color}"></i>`).join('')}`, 2.6); tick(2); };
   function setLook(k) { look = k; R.setTime(k); audio.setMood?.(k); const n = LOOKS.find(l => l[0] === k)[1]; $('bTime').innerHTML = svg(LI[k]); $('bTime').dataset.tip = n; for (const b of $('sT').children) b.classList.toggle('on', b.dataset.k === k); }
   const nextLook = () => { setLook(LOOKS[(LOOKS.findIndex(l => l[0] === look) + 1) % LOOKS.length][0]); if (bubOn === $('bTime')) { bubOn = null; bubble($('bTime'), `<h3>${$('bTime').dataset.tip}<kbd>T</kbd></h3>`, true); } };
   $('bPause').onclick = () => { paused = !paused; clock(); tick(2); }; $('bSlow').onclick = () => { slow = !slow; clock(); tick(2); }; $('bCine').onclick = () => { setCine(!cine); tick(2); }; $('bTime').onclick = nextLook; $('bMenu').onclick = () => menu(true);
@@ -183,7 +185,7 @@ export function createUI({ R, world, fx, audio, cam, war, time, store, THREE }) 
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (k === 'KeyP') $('bPause').click(); else if (k === 'KeyF') $('bSlow').click(); else if (k === 'KeyC') setCine(!cine); else if (k === 'KeyH') { B.toggle('clean'); bubble(null); } else if (k === 'KeyT') nextLook();
     else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1] && e.shiftKey) goTeam(TEAMS[+k[5] - 1].id); else if (/^Digit[1-6]$/.test(k) && TEAMS[+k[5] - 1]) setTeam(TEAMS[+k[5] - 1].id); else if ((k === 'Delete' || k === 'Backspace') && sel) tag.querySelector('[data-a=r]').click();
-    if (cine && /^(Key[WASDQE]|Arrow.*)$/.test(k)) setCine(false);
+    if (cine && /^Key[WASDQE]$/.test(k)) setCine(false);
   });
 
   /* ---- live readouts ---- */

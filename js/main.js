@@ -44,6 +44,7 @@ async function start() {
   mark('war done'); bar(.88, 'Preparing graphics'); await paint(); R.onWarm = k => bar(.88 + .1 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
   cam.enabled = TEST; const time = { scale: 1, target: 1 };
+  R.closest = p => { let m = 99; for (const u of war.units) { const q = u.pos, d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) - (u.def.radius || 2) - 1; if (d < m) m = d; } return m; };
   const ui = createUI({ R, world, fx, audio, cam, war, time, store, THREE });
 
   const lap = {}; let lt = 0; const L = PERF ? n => { const t = performance.now(); if (n) lap[n] = t - lt; lt = t; } : () => {}; // time per part, only with #perf
