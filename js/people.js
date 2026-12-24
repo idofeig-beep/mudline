@@ -97,4 +97,4 @@ export class Soldier {
     this.mesh.skeleton.boneTexture.needsUpdate = true; this.move(x, y, z, yaw);
   }
 }
-const _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _v = new T.Vector3(), _z = new T.Vector3(), _y = new T.Vector3(0, 1, 0), _m = new T.Matrix4(), _n = new T.Matrix4(), BACK = new T.Matrix4().compose(new T.Vector3(0, .62, -.235), new T.Quaternion().setFromEuler(new T.Euler(.06, Math.PI, 0)), new T.Vector3(1, 1, 1));
+const _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _v = new T.Vector3(), _z = new T.Vector3(), _y = new T.Vector3(0, 1, 0), _m = new T.Matrix4(), _n = new T.Matrix4(), BACK = new T.Matrix4().compose(new T.Vector3(0, .52, -.072), new T.Quaternion().setFromEuler(new T.Euler(-.06, Math.PI, 0)), new T.Vector3(.94, .94, .94));

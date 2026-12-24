@@ -1,7 +1,6 @@
 // defs.js: every number that balances the battle. Penetration/armour share one scale (rifle 1 ... tank gun 68).
 // ---- weapons. type: bullet (instant ray + visible tracer), shell (flat, fast), arc (indirect), rocket (unguided), missile (guided), bomb, torp
 // rate: seconds between shots in a burst, burst: shots per burst, pause: seconds between bursts, err: aiming error in radians
-import { DEF as MON } from './data-monsters.js';
 import { DEF as ALN, WEAP } from './data-aliens.js';
 import { DEF as MED, WEAP as MEDW } from './data-medieval.js';
 export const WPN = {
@@ -104,4 +103,4 @@ export const DEF = {
   rhib: sea({ hp: 130, arm: [1, 1, 1, 1], spd: 20, acc: 4, turn: .8, w: ['hmg'], slew: 2.5, elev: [-.3, .8], crewN: 1, value: 2.5, ship: 'boat', cargo: ['rifleman', 'gunner', 'rifleman', 'rifleman'], sig: 2, h: 1.6, size: [1.2, 3.6] }),
 };
 
-Object.assign(DEF, MON, ALN, MED); Object.assign(WPN, WEAP, MEDW);
+Object.assign(DEF, ALN, MED); Object.assign(WPN, WEAP, MEDW);

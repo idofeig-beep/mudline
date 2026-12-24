@@ -59,3 +59,6 @@ export function burnRay(A, u, w, b, m, dx, dy, dz, dt, power = 1) {
   if (q.sh) shieldHit(war, q.sh, q.x, q.y, q.z, D * .9, u, (b.dwell * 10 | 0) % 3); else if (q.uh) { const pen = d.pen * clamp(.7 + b.dwell * .55, .7, 1.55) * (.55 + .45 * v); A.damage(e, { dmg: D * (e.def.kind === 'man' ? 2.4 : 1), pen, by: u, w: d, dir: V(dx, dy, dz), face: q.uh.face, at: V(q.x, q.y, q.z), up: q.uh.up, low: false, side: q.uh.side, splash: true, burn: 1 }); }
   else if (q.wh && q.wh.kind !== 'water') { war.fx.scorch?.(t, n, .22 + .1 * war.rnd()); if (war.rnd() < .25) { if (q.wh.kind === 'building') war.world.bulletHit?.(q.wh, 30); else A.splash(t, 1.6, 26, 3, u, null, d); } } A.suppress(m, t, u, .6); return q;
 }
+/** what carries a shield tells the others where they can hide: behind (x, z), seen from where yaw points. It has to be told again all the time, or it is forgotten */
+export function screen(war, w, team, x, z, yaw) { const C = war.world.cover?.walls; if (!C) return; w.team = team; w.x = x; w.z = z; w.s = Math.sin(yaw); w.c = Math.cos(yaw); w.t = war.time; w.on = true; if (!C.includes(w)) C.push(w); }
+export function oldScreens(war) { const C = war.world.cover?.walls; if (C) for (let i = C.length - 1; i >= 0; i--) if (!(war.time - C[i].t < .6 && war.time >= C[i].t)) { C[i].on = false; C.splice(i, 1); } }

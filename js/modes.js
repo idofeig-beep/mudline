@@ -6,15 +6,14 @@ import { Machine } from './machines.js';
 import { newPilot } from './pilot.js';
 import { clamp } from './rigmath.js';
 import { MAP } from './maps.js';
-import * as MON from './data-monsters.js';
 import * as ALN from './data-aliens.js';
 import * as MED from './data-medieval.js';
 
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
 export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 900, blackhawk: 780, chinook: 960, f22: 800, su35: 950, a10: 1300, reaper: 900, fpv: 150, lancer: 240, aegis: 230, phantom: 230, hound: 290, glider: 920, strider: 1220, sentinel: 980, juggernaut: 900, manta: 740, halo: 2600, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
-Object.assign(COST, MON.COST, ALN.COST, MED.COST);
-const KINDS = { monsters: { sets: MON.SETS, boss: MON.BOSS }, aliens: { sets: ALN.SETS, boss: ALN.BOSS }, medieval: { sets: MED.SETS, boss: MED.BOSS } };
-export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['monsters', 'Monsters'], ['aliens', 'Aliens'], ['medieval', 'Medieval'], ['all', 'Everything']];
+Object.assign(COST, ALN.COST, MED.COST);
+const KINDS = { aliens: { sets: ALN.SETS, boss: ALN.BOSS }, medieval: { sets: MED.SETS, boss: MED.BOSS } };
+export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['aliens', 'Aliens'], ['medieval', 'Medieval'], ['all', 'Everything']];
 const CARGO = {}; // what a transport is worth without the soldiers inside: they are paid for when they fall themselves
 export const START = 2500, BASE = 14, FLAG = 8, CAP = 120;
 /** upgrades: price of the first level, how much dearer every next one is, what it does (n = level it will have) */
@@ -61,7 +60,7 @@ export function createModes(war) {
   function start(kind, o = {}) {
     stop(); const lv = LEVELS.find(l => l.id === o.level) || LEVELS[1], me = o.team || 'blue', foes = kind === 'conquest' ? clamp(o.foes || 1, 1, 3) : 1, teams = [me, ...TEAMS.map(t => t.id).filter(t => t !== me)].slice(0, foes + 1);
     if (kind !== 'conquest' && teams[1] !== 'red' && me !== 'red') teams[1] = 'red'; if (kind === 'conquest' && foes === 1 && me !== 'red') teams[1] = 'red';
-    G = war.game = { kind, level: lv.id, lv, army: o.army || o.saved?.army || 'auto', team: me, teams, foes, t: 0, money: {}, made: {}, kills: {}, ups: {}, out: {}, wait: {}, over: null, buyers: [], homes: {}, noFlags: kind === 'last', price, canDeploy, zones, buy, up, upCost, call, callLeft, income, lostBase, save, count, startWave, focus: null, best: 0, taken: 0 };
+    G = war.game = { kind, level: lv.id, lv, army: (a => ARMIES.some(q => q[0] === a) ? a : 'auto')(o.army || o.saved?.army), team: me, teams, foes, t: 0, money: {}, made: {}, kills: {}, ups: {}, out: {}, wait: {}, over: null, buyers: [], homes: {}, noFlags: kind === 'last', price, canDeploy, zones, buy, up, upCost, call, callLeft, income, lostBase, save, count, startWave, focus: null, best: 0, taken: 0 };
     for (const t of teams) { G.money[t] = START; G.made[t] = 0; G.kills[t] = 0; G.ups[t] = {}; G.out[t] = 0; war.mods[t] = {}; if (!war.minds[t]) war.newMind(t); war.score(t); }
     if (kind === 'conquest') { teams.forEach((t, i) => { const h = W.outposts.find(p => p.id === HOMES[foes][i]), L = Math.hypot(h.x, h.z) || 1, land = W.nav.nearest('track', h.x + h.x / L * 120, h.z + h.z / L * 120, 90, W.nav.region('track', h.x, h.z) || 0) || h; G.homes[t] = { flag: h, x: land.x, z: land.z }; if (!o.saved) h.setOwner(t, css(t)); }); }
     else { const b = W.buildings.reduce((a, q) => !a || Math.hypot(q.x - HQ.x, q.z - HQ.z) < Math.hypot(a.x - HQ.x, a.z - HQ.z) ? q : a, null); b.keep = true; G.house = b; const u = G.hq = war.spawn('hq', me, b.x, b.z, b.yaw); u.pos.x = u.prev.x = b.x; u.pos.z = u.prev.z = b.z; u.pos.y = u.prev.y = b.y; u.maxHp = u.hp = HQ.hp; const at = W.nav.nearest('track', b.x - 8, b.z + 26, 40) || b; G.gate = at; G.post = { id: 'hq', name: 'the headquarters', x: b.x, z: b.z, r: 27, y: b.y, owner: me, progress: 1 }; G.wave = { n: 0, on: false, next: 30, left: 0, queue: [], dirs: [], rest: 30 }; G.ways = ways(at); }
@@ -105,7 +104,7 @@ export function createModes(war) {
 
   // ------------------------------------------------------------------ Last Stand
   /** the roads by which attackers come: real walking distance from the gate, all around */
-  function ways(at) { const L = [], N = W.nav, reg = N.region('track', at.x, at.z); for (let i = 0; i < 40; i++) for (const R of [190, 250, 320]) { const a = i / 40 * 6.2832, n = N.nearest('track', at.x + Math.sin(a) * R, at.z + Math.cos(a) * R, 18, reg); if (!n || !W.inside(n.x, n.z)) continue; const p = N.path('track', n.x, n.z, at.x, at.z); if (!p) continue; let d = 0, q = n; for (const s of p) { d += Math.hypot(s.x - q.x, s.z - q.z); q = s; } if (d > 185 && d < 420 && !L.some(o => Math.hypot(o.x - n.x, o.z - n.z) < 60)) L.push({ x: n.x, z: n.z, d }); } return L.length ? L : [{ x: at.x - 260, z: at.z, d: 260 }]; }
+  function ways(at) { const L = [], N = W.nav, reg = N.region('track', at.x, at.z); for (let i = 0; i < 40; i++) for (const R of [190, 250, 320]) { const a = i / 40 * 6.2832, n = N.nearest('track', at.x + Math.sin(a) * R, at.z + Math.cos(a) * R, 18, reg); if (!n || !W.inside(n.x, n.z)) continue; const p = N.path('track', n.x, n.z, at.x, at.z, { sync: true }); if (!p) continue; let d = 0, q = n; for (const s of p) { d += Math.hypot(s.x - q.x, s.z - q.z); q = s; } if (d > 185 && d < 420 && !L.some(o => Math.hypot(o.x - n.x, o.z - n.z) < 60)) L.push({ x: n.x, z: n.z, d }); } return L.length ? L : [{ x: at.x - 260, z: at.z, d: 260 }]; }
   const WAVES = [ // from which wave, how likely, what
     [1, 5, ['rifleman', 'rifleman', 'rifleman']], [1, 2, ['rifleman', 'gunner']], [2, 2, ['rifleman', 'antitank']], [2, 1, ['sniper']], [2, 1.6, ['matv']], [3, 1.5, ['antitank', 'antitank']], [3, 1.8, ['btr']], [4, 1.8, ['cv90']], [4, 1, ['mortar']], [5, 2.2, ['t90']], [5, .8, ['fpv', 'fpv']], [6, 1.4, ['blackhawk']], [6, 1.8, ['abrams']], [7, 1.4, ['hind']], [7, .8, ['howitzer']], [8, 1.5, ['merkava']], [8, 1.2, ['apache']], [9, .8, ['himars']], [10, .9, ['a10']], [11, .7, ['su35']], [6, .8, ['antiair', 'antiair']],
     [3, 1.5, ['rhib']], [4, 1.4, ['gunboat']], [7, 1.2, ['rhib', 'gunboat']], [8, .8, ['submarine']], [9, .9, ['destroyer']],

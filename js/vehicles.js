@@ -15,7 +15,6 @@ const FACE = { L: [0, Math.PI / 2, 0], R: [0, -Math.PI / 2, 0], T: [-Math.PI / 2
 const mark = (s, face, x, y, z, w, h = w, d = .3) => ({ g: 1, s: MD.MARK[s], c: [x, y, z], h: [w / 2, h / 2, d], r: FACE[face], o: 'XYZ' });
 const sides = (s, x, y, z, w, h, d) => [mark(s, 'L', x, y, z, w, h, d), mark(s, 'R', -x, y, z, w, h, d)];
 // look of each vehicle type: model file, recognition marks (model space, metres), camouflage palette for unpainted models, mud height
-import { LOOKS as MONLOOK } from './data-monsters.js';
 import { LOOKS as ALNLOOK } from './data-aliens.js';
 import { LOOKS as MEDLOOKS } from './data-medieval.js';
 export const VEH = {
@@ -51,8 +50,8 @@ export const VEH = {
   halo: { gain: 1.25, panel: 1.0, bands: [{ g: 1, c: [0, .2, 9.6], h: [1.3, 1.3, .16], r: [0, 0, 0] }, ...sides('number', 7.9, .2, 0, 2.2, .9, 1.2)], dirtH: -9, dirt: .5, detailScale: .5, detailAmp: .2 },
   fpv: { gain: 1.18, bands: [{ g: 1, c: [0, 0, .32], h: [.2, .2, .025], r: [0, 0, 0] }, { g: 0, c: [0, .05, -.1], h: [.6, .5, .035], r: [0, 0, 0] }], dirtH: -9, dirt: 0, detailScale: 6, detailAmp: .1 },
 };
-Object.assign(VEH, MONLOOK, ALNLOOK, MEDLOOKS); /** models that are only fetched when somebody wants to see them */
-export const LAZY = new Set([...Object.keys(MONLOOK), ...Object.keys(ALNLOOK), ...Object.keys(MEDLOOKS)]);
+Object.assign(VEH, ALNLOOK, MEDLOOKS); /** models that are only fetched when somebody wants to see them */
+export const LAZY = new Set([...Object.keys(ALNLOOK), ...Object.keys(MEDLOOKS)]);
 export const setVeh = o => Object.assign(VEH, o);
 const rnd = s => () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
 export const LOADOUTS = 3;

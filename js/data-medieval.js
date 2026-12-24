@@ -33,10 +33,10 @@ export const DEF = {
 const c = (id, name, domain, radius, blurb, good, bad, o) => ({ id, name, cat: 'medieval', domain, radius, blurb, good, bad, ...o });
 export const CARDS = [
   c('shieldman', 'Shieldman', 'foot', .4, 'Carries the wall. Put a few together and they close ranks, shield beside shield, and raise them over their heads when shells come in.', ['Bullets', 'Arrows', 'Protecting others'], ['Tank guns', 'Attacks from behind']),
-  c('pikeman', 'Pikeman', 'foot', .4, 'Five metres of ash with steel at the end. Stands behind the shields and reaches out between them.', ['Cavalry', 'Monsters', 'Anybody who charges'], ['Machine guns', 'Snipers']),
+  c('pikeman', 'Pikeman', 'foot', .4, 'Five metres of ash with steel at the end. Stands behind the shields and reaches out between them.', ['Cavalry', 'Alien beasts', 'Anybody who charges'], ['Machine guns', 'Snipers']),
   c('swordsman', 'Man-at-Arms', 'foot', .4, 'Mail, shield and sword. Keeps the wings of the host closed and breaks out when the horn sounds.', ['Infantry up close', 'Houses'], ['Vehicles', 'Machine guns']),
   c('knight', 'Foot Knight', 'foot', .4, 'Full plate and a two-handed sword. Rifle bullets mostly glance off, and nobody blocks what comes down.', ['Infantry', 'Light vehicles up close'], ['Heavy guns', 'Aircraft']),
-  c('halberd', 'Halberdier', 'foot', .4, 'The guard with the long axe. Opens knights, trucks and even tanks from the side.', ['Vehicles up close', 'Monsters'], ['Snipers', 'Artillery']),
+  c('halberd', 'Halberdier', 'foot', .4, 'The guard with the long axe. Opens knights, trucks and even tanks from the side.', ['Vehicles up close', 'Alien beasts'], ['Snipers', 'Artillery']),
   c('berserk', 'Berserker', 'foot', .4, 'Wears leather, fears nothing and runs faster than anybody else. First in, last out.', ['Machine-gun nests', 'Infantry'], ['Open ground', 'Tanks']),
   c('archer', 'Archer', 'foot', .4, 'They draw together and loose together, over the heads of their friends. Against machines they shoot burning arrows.', ['Infantry in cover', 'Groups'], ['Tanks', 'Close combat']),
   c('arbalest', 'Crossbow', 'foot', .4, 'Plants his big shield in the ground, shoots a bolt through armour and winds the bow again behind it.', ['Armoured infantry', 'Light vehicles'], ['Artillery', 'Attacks from the side']),
@@ -45,7 +45,7 @@ export const CARDS = [
   c('cavalry', 'Cavalry', 'track', 1.6, 'Knights on horseback. They close up to a wedge, lower their lances and ride straight through the enemy, then turn and come again.', ['Infantry in the open', 'Archers', 'Guns without cover'], ['Pikes', 'Tanks', 'Forests']),
   c('rider', 'Horse Archer', 'track', 1.6, 'Rides in circles and shoots at a gallop. Whoever chases him gets the next arrow over the back of the horse.', ['Slow infantry', 'Pikemen'], ['Machine guns', 'Helicopters']),
   c('elephant', 'War Elephant', 'track', 3.2, 'A living castle. Three archers shoot from the tower while it walks over men, trucks and walls. Badly hurt it runs wild and spares nobody.', ['Infantry', 'Vehicles', 'Buildings'], ['Rockets', 'Its own friends when it panics']),
-  c('ballista', 'Ballista', 'track', 2.2, 'A crossbow on wheels, as wide as a truck. Its bolt goes through three men, or deep into a monster, a carrier or a helicopter that hovers too long.', ['Monsters', 'Vehicles', 'Low helicopters'], ['Fast units', 'Artillery']),
+  c('ballista', 'Ballista', 'track', 2.2, 'A crossbow on wheels, as wide as a truck. Its bolt goes through three men, or deep into an alien beast, a carrier or a helicopter that hovers too long.', ['Monsters', 'Vehicles', 'Low helicopters'], ['Fast units', 'Artillery']),
   c('trebuchet', 'Trebuchet', 'track', 5, 'The queen of the siege. A box of stones pulls the arm round and a boulder sails over houses and hills, crushes what it hits and rolls on.', ['Buildings', 'Tanks that stand still', 'Camps'], ['Anything close', 'Aircraft']),
   c('bombard', 'Bombard', 'track', 2.2, 'The newest and loudest thing of its age. Fires a stone ball through walls and whole columns, then needs a long time to load.', ['Tanks', 'Walls', 'Columns'], ['Fast attacks from the side']),
   c('king', 'The King', 'foot', .5, 'Crowned, armoured like a wall and armed with a war hammer. The host fights far better under his eyes.', ['Leading a host', 'Tanks up close'], ['Bombs', 'Being left alone']),

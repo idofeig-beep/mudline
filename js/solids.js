@@ -22,6 +22,7 @@ export class Solids {
   }
   /** push a circle out of solids. Returns true if moved. out={x,z}. y: feet height, vehicles pass big=true to ignore soft things */
   push(out, r, y = 0, h = 1.7, big = false) {
+    if (this.ghost) return false; // somebody is being helped out of a corner
     let moved = false; const x0 = out.x, z0 = out.z;
     this.near(x0, z0, r + 1, s => {
       if (s.y1 < y + .45 || s.y0 > y + h || (big && s.soft)) return;
@@ -30,6 +31,20 @@ export class Solids {
       else { const u = dx * s.c - dz * s.s, v = dx * s.s + dz * s.c, cu = Math.max(-s.hx, Math.min(s.hx, u)), cv = Math.max(-s.hz, Math.min(s.hz, v)); let eu = u - cu, ev = v - cv, d = Math.hypot(eu, ev);
         if (d < r) { let pu, pv; if (d > 1e-4) { pu = eu / d * (r - d); pv = ev / d * (r - d); } else { const a = s.hx - Math.abs(u), b = s.hz - Math.abs(v); if (a < b) { pu = Math.sign(u || 1) * (a + r); pv = 0; } else { pu = 0; pv = Math.sign(v || 1) * (b + r); } } out.x += pu * s.c + pv * s.s; out.z += -pu * s.s + pv * s.c; moved = true; } }
     }); return moved;
+  }
+  /** something low or thin that a man in front of it can climb over, going (dx,dz) from x,z: {x,z = where he lands, h = how high}, else null */
+  over(x, z, y, dx, dz, r = .3) {
+    const L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; let far = 0, top = 0, no = false;
+    for (let n = 0; n < 3; n++) { // a second fence right behind the first belongs to the same climb
+      const a = far, bx = x + ux * (far + .75), bz = z + uz * (far + .75); let more = 0;
+      this.near(bx, bz, 1.6, s => {
+        if (no || s.y1 < y + .45 || s.y0 > y + 1.7) return; const px = x - s.x, pz = z - s.z; let t0, t1; // the stretch of the way that lies inside it, his shoulders included
+        if (s.t === 'cyl') { const R = s.r + r, b = px * ux + pz * uz, D = b * b - (px * px + pz * pz - R * R); if (D <= 0) return; const w = Math.sqrt(D); t0 = -b - w; t1 = -b + w; }
+        else { const u = px * s.c - pz * s.s, v = px * s.s + pz * s.c, du = ux * s.c - uz * s.s, dv = ux * s.s + uz * s.c, hx = s.hx + r, hz = s.hz + r; t0 = -1e9; t1 = 1e9; for (const [o, d, h] of [[u, du, hx], [v, dv, hz]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) return; continue; } const p = (-h - o) / d, q = (h - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 > t1) return; }
+        if (t1 <= a + .02 || t0 > a + .7) return; const h = s.y1 - y; if (s.obj?.city || s.obj?.enter || h > 2.6 || t1 > 3.4 || h > 1.6 && t1 - t0 > 1.6) { no = true; return; } more = Math.max(more, t1); top = Math.max(top, h);
+      }); if (no) return null; if (more <= far) break; far = more;
+    }
+    if (!far || far > 3.4) return null; far += .06; return { x: x + ux * far, z: z + uz * far, h: top, d: far };
   }
   // parametric intersection helpers, segment o + t*d, t in [0,1]; returns t or 2
   _hit(s, ox, oy, oz, dx, dy, dz, n) {

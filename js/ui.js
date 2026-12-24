@@ -7,7 +7,7 @@ import { createPlay } from './play.js';
 
 export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE }) {
   const $ = i => document.getElementById(i), B = document.body.classList, cv = $('view');
-  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval'], ['future', 'Future'], ['monsters', 'Monsters'], ['aliens', 'Aliens'], ['medieval', 'Medieval']];
+  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval'], ['future', 'Future'], ['aliens', 'Aliens'], ['medieval', 'Medieval']];
   const LOOKS = [['golden', 'Golden hour'], ['day', 'Midday'], ['storm', 'Storm'], ['night', 'Night']];
   const D = Object.fromEntries(UNITS.map(u => [u.id, u])), T = Object.fromEntries(TEAMS.map(t => [t.id, t]));
   let team = TEAMS[0].id, cat = 'infantry', pick = null, count = 1, yaw = 0, ghost = null, ghostKey = '', sel = null, hov = null, look = 'golden', slow = false, paused = false, cine = false, started = false;
@@ -51,7 +51,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   $('teams').onclick = e => { const b = e.target.closest('button'); if (b) { setTeam(b.dataset.t); tick(2); } };
   $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; cards(); tick(2); warmUp(cat); } };
   // models of the special groups are big: their files are fetched as soon as somebody opens the group
-  const warmed = new Set(); function warmUp(c) { if (!['monsters', 'aliens', 'medieval'].includes(c) || warmed.has(c)) return; warmed.add(c); (async () => { const seen = new Set(['husk', 'longeye']); for (const u of UNITS) if (u.cat === c) try { const f = c === 'medieval' && u.domain === 'foot' ? 'med_men' : u.id; if (seen.has(f)) continue; seen.add(f); await (await fetch(new URL(`../assets/units/${f}.bin`, import.meta.url), { priority: 'low' })).arrayBuffer(); } catch { } })(); }
+  const warmed = new Set(); function warmUp(c) { if (!['aliens', 'medieval'].includes(c) || warmed.has(c)) return; warmed.add(c); (async () => { const seen = new Set(['husk', 'longeye']); for (const u of UNITS) if (u.cat === c) try { const f = c === 'medieval' && u.domain === 'foot' ? 'med_men' : u.id; if (seen.has(f)) continue; seen.add(f); await (await fetch(new URL(`../assets/units/${f}.bin`, import.meta.url), { priority: 'low' })).arrayBuffer(); } catch { } })(); }
   $('cats').addEventListener('pointerover', e => { if (e.target.closest('button')) tick(); });
   $('cards').onclick = e => { const b = e.target.closest('.card'); if (!b) return; if (b.dataset.up) return play.buyUp(b.dataset.up); if (!b.dataset.u.startsWith('call:') && play?.game && play.game.money[team] < play.game.price(b.dataset.u) && pick !== b.dataset.u) play.poor(); choose(b.dataset.u); tick(2); };
   $('cards').addEventListener('pointermove', e => { // cards swell towards the mouse
