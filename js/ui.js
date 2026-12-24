@@ -94,14 +94,32 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
     if (!ghost) return; const h = mouse.in || mouse.down ? (mouse.down?.at || ptr()) : null; ghost.visible = !!h && !cam.dragging; if (!h) return;
     const c = play?.game ? play.game.canDeploy(pick, h.x, h.z) : war.canPlace(pick, h.x, h.z); ghost.position.set(c.x ?? h.x, c.y ?? h.y, c.z ?? h.z); if (!mouse.down) yaw = facing(h.x, h.z, team, R.camera); ghost.rotation.y = yaw; ghost.userData.setOk?.(c.ok); if (D[pick].cat === 'air' && c.ok) { const gy = Math.max(ghost.position.y, 0); ghost.position.y = entry(pick, ghost.position.x, ghost.position.z); O.pole = { x: ghost.position.x, z: ghost.position.z, y0: gy, y1: ghost.position.y, r: Math.min(12, D[pick].radius || 4) }; }
   }
-  cv.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
-    const d = mouse.down; if (d?.at && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) { const h = ptr(); if (h && Math.hypot(h.x - d.at.x, h.z - d.at.z) > 1) { yaw = Math.atan2(h.x - d.at.x, h.z - d.at.z); d.turned = true; } } });
+  /* ---- mouse look: Ctrl lets go of whatever is chosen and ties the mouse to the camera, Ctrl again gives the mouse back. A click then means the middle of the picture ---- */
+  const X = e => cam.mouse ? innerWidth / 2 : e.clientX, Y = e => cam.mouse ? innerHeight / 2 : e.clientY, held = () => document.pointerLockElement === cv;
+  let again = 0; function hold(retry) { if (held() || !cam.mouse || ctl?.unit) return; clearTimeout(again); try { cv.requestPointerLock?.()?.catch?.(() => { if (retry) again = setTimeout(hold, 1400); }); } catch { } } // right after Esc the browser refuses for a second; until then the view turns with the free mouse
+  function mouseLook(on) {
+    if (on === cam.mouse || on && (!started || B.contains('menu') || ctl?.unit)) return; clearTimeout(again);
+    if (on) { if (pick) choose(pick); select(null); bubble(null); cam.steer(true); mouse.x = innerWidth / 2; mouse.y = innerHeight / 2; mouse.in = true; cv.focus({ preventScroll: true }); hold(true); say('The mouse turns the camera. Press Ctrl again to stop'); }
+    else { cam.steer(false); mouse.in = false; if (held() && !ctl?.unit) document.exitPointerLock?.(); }
+    mouse.down = mouse.right = null; B.toggle('mlook', on); tick(2);
+  }
+  document.addEventListener('pointerlockchange', () => { if (!held() && cam.mouse) mouseLook(false); });
+  let tap = false, ctrl = false, lastK = ''; // a tap of Ctrl alone counts, not Ctrl+Z, Ctrl and the wheel, or the AltGr key
+  addEventListener('keydown', e => {
+    const c = e.key === 'Control'; if (c) { if (!e.repeat) { ctrl = true; lastK = ''; tap = !e.altKey && !B.contains('menu') && !ctl?.unit && started; } return; } tap = false; lastK = e.code;
+    if (e.ctrlKey && started && !B.contains('menu') && /^Key[SDAEF]$/.test(e.code)) e.preventDefault(); // flying off while Ctrl is still down must not open the browser's own windows
+  }, true);
+  addEventListener('keyup', e => { if (e.key !== 'Control') return; ctrl = false; if (tap) mouseLook(!cam.mouse); tap = false; }, true);
+  for (const n of ['pointerdown', 'wheel']) addEventListener(n, () => { tap = false; }, { capture: true, passive: true }); addEventListener('blur', () => { tap = ctrl = false; });
+  addEventListener('beforeunload', e => { if (ctrl && !lastK && started && !B.contains('menu')) { ctrl = false; e.preventDefault(); e.returnValue = ''; } }); // Ctrl+W closes the page: ask first in the middle of a battle
+  cv.addEventListener('pointermove', e => { mouse.x = X(e); mouse.y = Y(e); mouse.in = true;
+    const d = mouse.down; if (d?.at && Math.hypot(X(e) - d.x, Y(e) - d.y) > 14) { const h = ptr(); if (h && Math.hypot(h.x - d.at.x, h.z - d.at.z) > 1) { yaw = Math.atan2(h.x - d.at.x, h.z - d.at.z); d.turned = true; } } });
   cv.addEventListener('pointerleave', () => { mouse.in = false; });
-  cv.addEventListener('pointerdown', e => { cv.focus({ preventScroll: true }); audio.unlock(); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = { x: e.clientX, y: e.clientY, at: pick ? ptr() : null }; if (e.button === 2) mouse.right = { x: e.clientX, y: e.clientY }; });
+  cv.addEventListener('pointerdown', e => { cv.focus({ preventScroll: true }); audio.unlock(); if (cam.mouse) hold(); mouse.x = X(e); mouse.y = Y(e); if (e.button === 0) mouse.down = { x: X(e), y: Y(e), at: pick ? ptr() : null }; if (e.button === 2) mouse.right = { x: X(e), y: Y(e) }; });
   addEventListener('pointerup', e => {
-    if (e.button === 2 && mouse.right) { if (Math.hypot(e.clientX - mouse.right.x, e.clientY - mouse.right.y) < 5) { const f = play?.flagAt?.(e.clientX, e.clientY), at = () => f || ptr(); if (pick && !e.shiftKey) choose(pick); else if (e.shiftKey) { if (pick) choose(pick); orderAll(at()); } else if (sel) orderTo(sel, at()); else if (play?.game && !cine && !ctl?.unit) { const h = at(); if (h && place(h)) { plan = null; orderAll(h); if (plan) plan.done = true; } else if (h) say('Choose a unit first, or hold Shift to send your army. Several clicks split it up'); } } mouse.right = null; }
-    const d = mouse.down; if (e.button !== 0 || !d) return; mouse.down = null; const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-    if (moved < 6 && !pick && play?.game && play.clickFlag(e.clientX, e.clientY)) return; const mk = moved < 6 ? O.at(e.clientX, e.clientY) : null; if (mk && (!pick || mk.edge)) { if (pick) choose(pick); select(mk.u); if (mk.edge || !sel) cam.follow(mk.u); if (mk.edge) tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
+    if (e.button === 2 && mouse.right) { if (Math.hypot(X(e) - mouse.right.x, Y(e) - mouse.right.y) < 5) { const f = play?.flagAt?.(X(e), Y(e)), at = () => f || ptr(); if (pick && !e.shiftKey) choose(pick); else if (e.shiftKey) { if (pick) choose(pick); orderAll(at()); } else if (sel) orderTo(sel, at()); else if (play?.game && !cine && !ctl?.unit) { const h = at(); if (h && place(h)) { plan = null; orderAll(h); if (plan) plan.done = true; } else if (h) say('Choose a unit first, or hold Shift to send your army. Several clicks split it up'); } } mouse.right = null; }
+    const d = mouse.down; if (e.button !== 0 || !d) return; mouse.down = null; const moved = Math.hypot(X(e) - d.x, Y(e) - d.y);
+    if (moved < 6 && !pick && play?.game && play.clickFlag(X(e), Y(e))) return; const mk = moved < 6 ? O.at(X(e), Y(e)) : null; if (mk && (!pick || mk.edge)) { if (pick) choose(pick); select(mk.u); if (mk.edge || !sel) cam.follow(mk.u); if (mk.edge) tag.querySelector('[data-a=f]')?.classList.add('on'); return; }
     if (pick && d.at) { if (!d.turned) yaw = facing(d.at.x, d.at.z, team, R.camera); put(pick, team, d.at.x, d.at.z, yaw, count); }
     else if (!pick && moved < 6) { ptr(); select(war.pick(ray)); }
   });
@@ -184,7 +202,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   function contMark() { const s = saved(), b = $('gCont'), live = started && war.units.length; b.disabled = !s && !started; const n = live ? war.units.length : s?.u.length || 0; b.querySelector('small').textContent = b.disabled ? '' : started ? 'Back to the battlefield' : `${s?.g ? (s.g.kind === 'last' ? `Last Stand, wave ${(s.g.wave || 0) + 1}` : 'Conquest') : `${n} ${n === 1 ? 'unit' : 'units'}`} in ${(MAPS[s.m] || MAPS.swamp).name}, ${ago(s.t)}`; }
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
   let wasPaused = false;
-  function menu(on) { cam.release?.(); if (on === B.contains('menu')) return; if (on) { ctl?.drop(); save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
+  function menu(on) { cam.release?.(); if (on === B.contains('menu')) return; mouseLook(false); if (on) { ctl?.drop(); save(); wasPaused = paused; paused = true; if (pick) choose(pick); setCine(false); page('pMain'); } else { paused = wasPaused && started; cv.focus({ preventScroll: true }); } B.toggle('menu', on); cam.enabled = !on; bubble(null); clock(); }
   function begin() { audio.unlock(); audio.setVolume(+$('sV').value); started = true; wasPaused = false; slow = false; menu(false); }
   // maps: another one is loaded by opening the page again; what was chosen waits in this tab until then
   let mapOn = MAP.id; const mapMarks = () => { for (const b of $('mMap').children) { b.classList.toggle('on', b.dataset.k === mapOn); b.setAttribute('aria-checked', b.dataset.k === mapOn); } }, travel = (id, go) => { save(); started = false; if (go.kind) store.set('save', ''); store.set('map', id); try { sessionStorage.setItem('mudline.map', id); sessionStorage.setItem('mudline.go', JSON.stringify(go)); } catch {} location.href = location.pathname + '?m=' + Date.now().toString(36) + location.hash; };
@@ -219,7 +237,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const flagsGo = () => { const on = !war.calm; if (world.noFlags === !on) return; world.noFlags = !on; world.vis.props.showFlags(on); if (world.poles) for (const [s, y1] of world.poles) s.y1 = on ? y1 : -99; };
   const flagsSet = v => { war.flagsOn = v; for (const b of $('sFl').children) b.classList.toggle('on', (b.dataset.k === '1') === v); flagsGo(); if (!play?.game) for (const k in war.minds) for (const s of war.minds[k].squads) if (!s.force) { s.goal = null; s.orderT = 0; } }; $('sFl').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('fl', b.dataset.k); flagsSet(b.dataset.k === '1'); } };
   const DN = [[0, 'Off'], [1500, 'Slow'], [720, 'Normal'], [300, 'Fast']]; $('sDn').innerHTML = seg(DN, 'v'); const cycle = async (v = +store.get('dn', 0)) => { for (const b of $('sDn').children) b.classList.toggle('on', +b.dataset.v === v); await R.dn?.set(v); }; $('sDn').onclick = e => { const b = e.target.closest('button'); if (b) { store.set('dn', b.dataset.v); cycle(+b.dataset.v); } };
-  range('sV', .8, v => audio.setVolume(v)); range('sB', .15, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = v; });
+  range('sV', .8, v => audio.setVolume(v)); range('sB', .15, v => { R.settings.motionBlur = v; }); let sens = 1; range('sM', 1, v => { sens = cam.sens = v; });
   function applyOwn() { try { const o = Object.entries(JSON.parse(store.get('o', '{}'))); R.own = o.length > 0; for (const [k, v] of o) R.setOption?.(k, v); } catch {} optMarks(); }
   flagsSet(store.get('fl', '1') !== '0');
   if (!store.works()) $('noSave').hidden = false;
@@ -227,7 +245,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   /* ---- keys ---- */
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return; if (ctl.key(e)) return; const k = e.code, inMenu = B.contains('menu');
-    if (k === 'Escape') { if (inMenu) return $('pMain').hidden ? page('pMain') : started && menu(false); if (pick) return choose(pick); if (sel) return select(null); if (cam.following) return cam.follow(null); if (cine) return setCine(false); return menu(true); }
+    if (k === 'Escape') { if (inMenu) return $('pMain').hidden ? page('pMain') : started && menu(false); if (cam.mouse) return mouseLook(false); if (pick) return choose(pick); if (sel) return select(null); if (cam.following) return cam.follow(null); if (cine) return setCine(false); return menu(true); }
     if (inMenu) return; if (k === 'Space') { e.preventDefault(); if (document.activeElement !== cv) cv.focus({ preventScroll: true }); return; } // Space only flies up
     if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') { e.preventDefault(); return undo(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -262,13 +280,13 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
     rows.forEach((t, i) => { const d = $('tally').children[i], q = s[t.id]; d.style.setProperty('--p', Math.round(q.alive / Math.max(1, q.alive + q.lost) * 100)); d.children[1].textContent = q.alive; d.children[2].textContent = q.outposts && !play?.game && !war.calm ? `${q.outposts} ${q.outposts === 1 ? 'base' : 'bases'}` : ''; });
     if (sel && !war.units.includes(sel)) select(null); if (hov && !war.units.includes(hov)) hov = null; tagText();
   }
-  ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });
+  ctl = createControl({ R, world, war, cam, audio, $, B, T, say, sens: () => sens, onTake() { mouseLook(false); if (pick) choose(pick); setCine(false); sel = hov = null; showTag(); bubble(null); }, onLeave() { cv.focus({ preventScroll: true }); } });
   play = createPlay({ R, world, war, cam, audio, beacons, store, $, B, T, D, TEAMS, svg, esc, say, tick, feed, O, ctl, get team() { return team; }, get pick() { return pick; }, get cat() { return cat; }, setTeam(t) { setTeam(t); }, setCat(c) { cat = c; cards(); }, choose, cards, menu, fresh, select, get log() { return log; } });
   cam.leftLook = true; cards(); clock(); setLook(LOOKS.some(l => l[0] === store.get('look')) ? store.get('look') : 'golden'); page('pMain'); paused = true; clock(); optMarks();
   return { arrive, cycle, optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
     frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
     get ctl() { return ctl; }, get play() { return play; }, fresh, orderTo, orderAll,
     update(dt) { flush(1); ghostUpdate(); play.update(dt); if ((acc += dt) > .25) { acc = 0; readouts(); }
-      if (!sel && !pick && !cine && !ctl.unit && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
+      if (!sel && !pick && !cine && !ctl.unit && !cam.mouse && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
       tagMove(); O.draw(dt); } };
 }
