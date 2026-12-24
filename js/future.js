@@ -29,9 +29,10 @@ export class Lancer extends Man { }
 // ================================================================================================ Aegis
 /** carries the wall. On the move only its middle is lit and the man walks behind it; when it gets hot he kneels, plants it, and it
  *  opens to six and a half metres: cover for the whole squad, wherever they are */
+let aegisGun = null; const AEGIS_GUN = d => aegisGun ||= { ...d, burst: [9, 16], pause: [.2, .5], mag: 80, reload: 2.2, dmg: 29 }; // safe behind his wall he keeps firing in long bursts
 export class Aegis extends Man {
   wantUp = false; fallT = 0; planted = false; plantT = 0; wall = null;
-  constructor(...a) { super(...a); const D = this.def.shield; this.shield = makeShield(this, { kind: 'arc', r: D.r, h: D.h, half: D.half, max: D.hp }); this.shield.yaw = this.yaw; }
+  constructor(...a) { super(...a); this.w[0].def = AEGIS_GUN(this.w[0].def); this.w[0].mag = this.w[0].def.mag; const D = this.def.shield; this.shield = makeShield(this, { kind: 'arc', r: D.r, h: D.h, half: D.half, max: D.hp }); this.shield.yaw = this.yaw; }
   tick(dt) { super.tick(dt); this.field(dt); }
   field(dt) {
     const s = this.shield, now = this.war.time, D = this.def.shield, p = this.pos, C = this.war.world.cover?.walls; if (!this.alive) { this.fold(C); return; } const ok = !this.down && !(this.fall > 0) && !this.swims, P = this.pilot, want = ok && s.hp > 0 && (P ? !P.run : this.wantUp); if (P) this.planted = want && this.stance !== 'stand' && !this.moving; if (!want) this.planted = false; if (s.hp <= 0 && now - s.downT > D.wait) s.hp = s.max * .6; if (now - s.hitT > D.rest && s.hp > 0) s.hp = Math.min(s.max, s.hp + D.regen * dt);
