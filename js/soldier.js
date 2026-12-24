@@ -23,6 +23,8 @@ export const WEAPONS = {
   pistol: { parts: ['pistol'], butt: null, lh: null, muzzle: [0, .06, .17], mag: [0, -.05, 0] },
   beam: { parts: ['beam'], fut: 1, butt: [.06, -.33], lh: [0, .055, .0], muzzle: [0, .155, .89], mag: [0, .0, .02] },
   carb: { parts: ['carb'], fut: 1, butt: [.04, -.22], lh: [0, .03, -.03], muzzle: [0, .062, .69], mag: [0, -.05, .12] },
+  lash: { parts: ['lash'], al: 1, butt: [.045, -.26], lh: [0, .0, .0], muzzle: [0, .062, .68], mag: [0, -.02, .115] },
+  needle: { parts: ['needle'], al: 1, butt: [.05, -.38], lh: [0, .005, .0], muzzle: [0, .07, 1.10], mag: [0, .0, .13] },
   mortar: { parts: [], butt: [.0, -.225], lh: [0, 0, 0], muzzle: [0, .07, .5], mag: [0, 0, .2] },
 };
 // wrist frames on the reference rifle (measured from the original artist pose)

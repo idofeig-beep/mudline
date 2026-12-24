@@ -16,6 +16,7 @@ const mark = (s, face, x, y, z, w, h = w, d = .3) => ({ g: 1, s: MD.MARK[s], c: 
 const sides = (s, x, y, z, w, h, d) => [mark(s, 'L', x, y, z, w, h, d), mark(s, 'R', -x, y, z, w, h, d)];
 // look of each vehicle type: model file, recognition marks (model space, metres), camouflage palette for unpainted models, mud height
 import { LOOKS as MONLOOK } from './data-monsters.js';
+import { LOOKS as ALNLOOK } from './data-aliens.js';
 export const VEH = {
   abrams: { gain: 1.47, bands: [...sides('chevron', 1.8, 1.04, .6, 1.35, .95, .4), ...sides('number', 1.55, 2.0, -1.45, 1.35, .6, .5), mark('tri', 'T', 0, 2.4, -2.6, 1.3, 1.2, .4), ring(-2.5, .14, 2.0, 1.9, .5), ring(4.1, .16, 1.88, .5, .5)], dirtH: 1.7, tracks: 1 },
   merkava: { gain: 1.65, bands: [...sides('bars', 2.4, 1.45, .95, 1.25, .75, .3), ...sides('chevron', 1.8, 2.62, -1.4, 1.2, .75, .9), mark('roundel', 'T', 0, 3.25, -2.7, 1.3, 1.3, .5), ring(3.5, .16, 2.6, .5, .5)], dirtH: 1.8, tracks: 1 },
@@ -49,8 +50,8 @@ export const VEH = {
   halo: { gain: 1.25, panel: 1.0, bands: [{ g: 1, c: [0, .2, 9.6], h: [1.3, 1.3, .16], r: [0, 0, 0] }, ...sides('number', 7.9, .2, 0, 2.2, .9, 1.2)], dirtH: -9, dirt: .5, detailScale: .5, detailAmp: .2 },
   fpv: { gain: 1.18, bands: [{ g: 1, c: [0, 0, .32], h: [.2, .2, .025], r: [0, 0, 0] }, { g: 0, c: [0, .05, -.1], h: [.6, .5, .035], r: [0, 0, 0] }], dirtH: -9, dirt: 0, detailScale: 6, detailAmp: .1 },
 };
-Object.assign(VEH, MONLOOK); /** models that are only fetched when somebody wants to see them */
-export const LAZY = new Set(Object.keys(MONLOOK));
+Object.assign(VEH, MONLOOK, ALNLOOK); /** models that are only fetched when somebody wants to see them */
+export const LAZY = new Set([...Object.keys(MONLOOK), ...Object.keys(ALNLOOK)]);
 export const setVeh = o => Object.assign(VEH, o);
 const rnd = s => () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
 export const LOADOUTS = 3;
@@ -84,7 +85,7 @@ async function build(name) {
     const lods = []; let tot = 0; bin.lods.forEach((x, l) => { const n = x[1] + on.reduce((a, i) => a + items[i].r[Math.min(l, 2)].length, 0) + (tr ? tr.I[l].length : 0); lods.push([tot, n]); tot += n; }); const idx = new Ix(tot);
     bin.lods.forEach((x, l) => { let o = lods[l][0]; idx.set(bin.index.subarray(x[0], x[0] + x[1]), o); o += x[1]; for (const i of on) { const a = items[i].r[Math.min(l, 2)]; idx.set(a, o); o += a.length; } if (tr) { const a = tr.I[l]; for (let i = 0; i < a.length; i++) idx[o + i] = a[i] + T0; } });
     const g = MD.geometry({ geo }, B(idx, 1), lods, m.copies ? 16 : r, cy); g.userData.on = on.map(i => nb + i); loads.push(g); await breathe(); }
-  const L = MD.look({ tex: bin.tex, bands: V.bands || [], palette: V.palette || null, camoScale: V.camoScale || .13, dirtH: V.dirtH ?? 1.2, dirt: V.dirt ?? 1, detailScale: V.detailScale || .8, tint: V.tint, detailAmp: V.detailAmp ?? .3, bandWear: V.wear ?? 1, gain: V.gain ?? 1, panel: V.panel || 0, splat: clamp(1.1 / Math.pow(r / 4.5, .8), .3, 3) });
+  const L = MD.look({ tex: bin.tex, bands: V.bands || [], palette: V.palette || null, camoScale: V.camoScale || .13, dirtH: V.dirtH ?? 1.2, dirt: V.dirt ?? 1, detailScale: V.detailScale || .8, tint: V.tint, detailAmp: V.detailAmp ?? .3, bandWear: V.wear ?? 1, gain: V.gain ?? 1, panel: V.panel || 0, gloss: V.gloss || 0, splat: clamp(1.1 / Math.pow(r / 4.5, .8), .3, 3) });
   const discs = (m.discs || []).map(d => { const i = ix[d.part], ax = d.axis || parts[i].axis; return { i, geo: new T.CircleGeometry(d.r, 32), at: new T.Matrix4().makeTranslation(...d.at).multiply(ax === 'z' ? new T.Matrix4() : new T.Matrix4().makeRotationX(-Math.PI / 2)) }; });
   const t = { name, parts, meta: m, box: b, radius: r, look: V, dressing: L, ix: Object.fromEntries(parts.map((p, i) => [p.n, i])), loads, discs, track: tr ? { pitch: tr.pitch, susp } : null };
   if (upload) await upload([...Object.values(bin.tex)], [...loads, ...discs.map(d => d.geo)]); return t;
@@ -117,7 +118,7 @@ const m1 = new T.Matrix4(), m2 = new T.Matrix4(), q1 = new T.Quaternion(), e1 = 
 const sclV = one.clone();
 export class Vehicle {
   constructor(type, teamColor, seed = Math.random(), ghost = false) {
-    this.type = type; const o = this.body = getBody(ghost ? 'ghostV' : 'veh'); this.mat = MD.dress(o.mat, type.dressing); this.mesh = o.mesh; this.U = this.mat.userData.u; this.U.uTeam.value.copy(teamColor); const geo = type.loads[Math.floor(seed * 97.3) % type.loads.length]; this.stow = geo.userData.on || []; this.mesh.geometry = geo; this.mesh.boundingSphere = geo.boundingSphere; this.mesh.boundingBox = geo.boundingBox; this.mesh.lod = 0; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.visible = true;
+    this.type = type; const o = this.body = getBody(ghost ? 'ghostV' : 'veh'); this.mat = MD.dress(o.mat, type.dressing); this.mesh = o.mesh; this.U = this.mat.userData.u; this.U.uTeam.value.copy(teamColor); this.glowK = VEH[type.name]?.glow || 0; if (this.glowK) this.lit(1); const geo = type.loads[Math.floor(seed * 97.3) % type.loads.length]; this.stow = geo.userData.on || []; this.mesh.geometry = geo; this.mesh.boundingSphere = geo.boundingSphere; this.mesh.boundingBox = geo.boundingBox; this.mesh.lod = 0; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.visible = true;
     this.group = new T.Group(); this.group.matrixAutoUpdate = false; this.group.add(this.mesh); this.lost_ = 0;
     // pose: per part yaw/pitch/roll and offset; filled by the simulation
     this.P = type.parts.map(p => ({ yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 0, hide: false, free: null, m: new T.Matrix4() })); this.vary(seed);
@@ -136,6 +137,8 @@ export class Vehicle {
   set lod(l) { this.mesh.lod = l; }
   scroll(l, r) { if (!this.type.track) return; const p = this.type.track.pitch; this.U.uScroll.value.set(((-l / p) % 1 + 1) % 1, ((-r / p) % 1 + 1) % 1); }
   burn(k) { this.U.uBurn.value = k; }
+  /** the light inside living machines: a pale cold light with a breath of the colour of the side; k: 0 dead, 1 calm, more = charging */
+  lit(k) { const t = this.U.uTeam.value, m = Math.max(t.r, t.g, t.b, .01); this.U.uGlow.value.set(.36 + t.r / m * .55, .60 + t.g / m * .30, .52 + t.b / m * .42, this.glowK * k); }
   // bone matrices: chain of pivots
   sync() {
     const M = this.mesh.skeleton.boneMatrices, D = this.type.parts;

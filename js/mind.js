@@ -18,7 +18,7 @@ export function sense(war, u, dt) {
     if (v < .4 && e.def.kind !== 'man') { const g = e.def.size[1] * .8, s1 = Math.sin(e.yaw) * g, c1 = Math.cos(e.yaw) * g, y = e.pos.y + h * .8; v = Math.max(v, W.los(eye.x, eye.y, eye.z, e.pos.x + s1, y, e.pos.z + c1), W.los(eye.x, eye.y, eye.z, e.pos.x - s1, y, e.pos.z - c1)); } // a bow or a barrel end sticking out is enough
     if (v > 0 && v < .3 && (u.def.kind === 'air' || e.def.kind === 'veh' && d < 90)) v = .3; if (v < .2) { blind.set(e.id, now); if (blind.size > 60) blind.clear(); if (known && now - S.get(e).t > .7) S.delete(e); continue; }
     const q = known || v > .5 && d < (e.def.kind === 'man' ? 30 : 70) && (e.pos.x - u.pos.x) * sy + (e.pos.z - u.pos.z) * cy > -d * .2 ? 1 : (u.notice.get(e.id) || 0) + bp * v * dt * (T.fresh(e, 5) ? 3 : 1); if (q < 1) { u.notice.set(e.id, q); continue; } u.notice.delete(e.id);
-    let s = S.get(e); if (!s) { S.set(e, s = { t: now, v, first: now }); if (!T.fresh(e, 25)) { war.emit('spotted', { unit: e, by: u }); if (u.def.kind === 'man' && d < 160 && war.rnd() < .5) war.audio.play(e.def.id === 'sniper' ? 'shout_sniper' : e.def.id === 'antitank' ? 'shout_rpg' : war.rnd() < .25 ? 'shout_engage' : 'shout_contact', u.pos, { vol: .9 }); } } s.t = now; s.v = v; T.see(u, e);
+    let s = S.get(e); if (!s) { S.set(e, s = { t: now, v, first: now }); if (!T.fresh(e, 25)) { war.emit('spotted', { unit: e, by: u }); if (u.def.kind === 'man' && d < 160 && war.rnd() < .5) war.audio.play(e.def.marks ? 'shout_sniper' : e.def.id === 'antitank' ? 'shout_rpg' : war.rnd() < .25 ? 'shout_engage' : 'shout_contact', u.pos, { vol: .9 }); } } s.t = now; s.v = v; T.see(u, e);
   }
   if (u.notice.size > 40) u.notice.clear();
 }

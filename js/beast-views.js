@@ -9,7 +9,7 @@ const m1 = M4(), m2 = M4(), m3 = M4(), inv = M4(), v1 = V3(), v2 = V3(), v3 = V3
 const frame3 = (o, dir, pole, x, y, z) => { v4.copy(dir).normalize(); v5.copy(pole).addScaledVector(v4, -pole.dot(v4)); if (v5.lengthSq() < 1e-8) v5.set(0, 0, 1).addScaledVector(v4, -v4.z); v5.normalize(); return o.makeBasis(v4, v5, v3.crossVectors(v4, v5)).setPosition(x, y, z); };
 const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1), bump = (t, a, b, c) => t < b ? sm(seg(t, a, b)) : 1 - sm(seg(t, b, c));
 
-export function createBeastViews({ war, world, fx, audio, cam }) {
+export function createBeastViews({ war, world, fx, audio, cam, ext }) {
   const G = (x, z, y) => world.ground(x, z, y);
   const free = (v, i, M) => { const P = v.P[i]; if (!P.free) P.free = M4(); P.free.copy(M); P.m.copy(M); };
   // ------------------------------------------------------------------ what the model says about itself, once per kind
@@ -27,7 +27,7 @@ export function createBeastViews({ war, world, fx, audio, cam }) {
     if (d.f >= 0) { m1.makeRotationFromEuler(footR || e1.set(0, 0, 0)).setPosition(F.x, F.y, F.z).multiply(m2.makeTranslation(-d.F.x, -d.F.y, -d.F.z)); free(v, d.f, m1); }
   }
   function legs(w, dt, dead) {
-    const u = w.u, v = w.v, b = w.bi, D = b.legs; if (!D.length) return; const g = u.def.gait, L = w.legs || (w.legs = D.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, t: 1, on: false, fresh: true }))), S = w.scale || 1, c = Math.cos(w.y) * S, s = Math.sin(w.y) * S, px = w.g.x, py = w.g.y, pz = w.g.z, vx = u.vel.x, vz = u.vel.z, sp = u.speed; w.gt = w.gt === undefined ? u.gait : Math.abs(u.gait - w.gt) > 2 ? u.gait : damp(w.gt, u.gait, 22, dt);
+    const u = w.u, v = w.v, b = w.bi, D = b.legs; if (!D.length || !u.def.gait) return; const g = u.def.gait, L = w.legs || (w.legs = D.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, t: 1, on: false, fresh: true }))), S = w.scale || 1, c = Math.cos(w.y) * S, s = Math.sin(w.y) * S, px = w.g.x, py = w.g.y, pz = w.g.z, vx = u.vel.x, vz = u.vel.z, sp = u.speed; w.gt = w.gt === undefined ? u.gait : Math.abs(u.gait - w.gt) > 2 ? u.gait : damp(w.gt, u.gait, 22, dt);
     const R0 = g.w || Math.abs(D[0].T.x), cad = sp / g.stride + Math.abs(u.yawV || 0) * R0 * .8 / g.stride, go = cad > .1 && !dead, sw = g.swing || .42, act = u.act, A = act && !dead ? act.k : '', at = act ? clamp((war.time - act.t0) / act.T, 0, 1) : 0, curl = w.curl || 0; inv.copy(v.group.matrix).invert(); let busy = 0; for (const l of L) if (l.on) busy++;
     for (let i = 0; i < D.length; i++) {
       const d = D[i], l = L[i], tx0 = d.T.x, tz0 = d.T.z, hx = tx0 * c + tz0 * s, hz = tz0 * c - tx0 * s, half = go ? (1 - sw) * .5 / Math.max(cad, .25) : 0, wv = (u.yawV || 0) * half, tx = px + hx + vx * half + hz * wv, tz = pz + hz + vz * half - hx * wv, H = v6.copy(d.H).applyMatrix4(v.P[d.par].m);
@@ -111,6 +111,7 @@ export function createBeastViews({ war, world, fx, audio, cam }) {
     b.ports.forEach((i, n) => { const q = u.birth && t - u.birth.t < 1.2 && u.birth.n === n ? bump((t - u.birth.t) / 1.2, 0, .5, 1) : 0; P[i].yaw = Math.sin(t * 1.4 + n * 2) * .12; P[i].roll = Math.sin(t * 1.1 + n) * .08; P[i].sw = 1 + q * .5; }); b.hooks.forEach((i, n) => { P[i].yaw = Math.sin(t * 2.3 + n * 1.9) * .3; P[i].pitch = Math.sin(t * 1.7 + n * 2.7) * .25; });
     // wings
     if (b.wings.length) { const f = dead ? 0 : 1; w.fl = (w.fl || id) + dt * (46 + (u.vel.y || 0) * 2); b.wings.forEach((i, n) => { const side = n < b.wings.length / 2 ? 1 : -1, q = Math.sin(w.fl + (n % 2) * .7) * .85 * f; P[i].roll = side * (q + .25 - (dead ? .9 : 0)); P[i].yaw = side * Math.cos(w.fl) * .15 * f; }); }
+    if (D.alien) ext?.pose(w, dt, dead, P, b);
     b.dangle.forEach((C, n) => C.forEach((i, j) => { const q = D.kind === 'air' ? clamp((u.vel.x * Math.sin(w.y) + u.vel.z * Math.cos(w.y)) * .03, -.2, .6) : 0; P[i].pitch = damp(P[i].pitch, q * (j ? .7 : 1) + Math.sin(t * 2 + n * 1.7 - j) * .07 + (A === 'pounce' ? -go * .8 : 0), 5, dt); }));
   }
   function arms(w, dt, dead) {
@@ -118,6 +119,7 @@ export function createBeastViews({ war, world, fx, audio, cam }) {
     b.arms.forEach((d, i) => {
       const M = v.P[d.par].m, H = v6.copy(d.H).applyMatrix4(M), F = v7.copy(d.F).applyMatrix4(M), t = war.time + i * 1.9 + u.id, L = d.l1 + d.l2; F.x += Math.sin(t * 1.1) * .03 * L; F.y += Math.sin(t * 1.7) * .04 * L + (u.guard || 0) * L * .22; F.z += Math.sin(t * .8) * .03 * L + (u.guard || 0) * L * .1; if (b.arms.length > 1) F.x -= (u.guard || 0) * Math.sign(d.H.x - (b.R.mid || 0)) * L * .28;
       if ((A === 'claw' || A === 'grab' || A === 'slam' || A === 'pounce') && (A !== 'claw' || b.arms.length < 2 || (act.n % 2) === i || act.a.both)) { const back = bump(at, 0, hit * .6, hit), go = sm(seg(at, hit * .5, hit)) * (1 - sm(seg(at, hit + .15, 1))); v2.set(act.x, act.y, act.z).applyMatrix4(inv); const sx = Math.sign(d.H.x - (b.R.mid || 0)) || 1; F.x += back * sx * L * .3; F.y += back * L * .55; F.z -= back * L * .25; if (A === 'slam') v2.set(d.F.x, .3, d.F.z + L * .45); F.lerp(v2, go * .95); }
+      if (u.gs?.length && i === 1 && !dead) { const L0 = u.look, on = L0 && u.prey?.alive || u.pilot ? 1 : 0; w.aim = damp(w.aim || 0, on && !(act && A !== 'roar') ? 1 : 0, 6, dt); if (w.aim > .01 && L0) { v2.set(L0.x, (L0.y ?? w.g.y) + 1.2, L0.z).applyMatrix4(inv).sub(H).normalize(); const rc = u.recoil ? Math.exp(-(war.time - u.recoil.t) * 9) * .35 : 0; v2.multiplyScalar(L * (.93 - rc)).add(H); F.lerp(v2, w.aim); } }
       if (dead) { v2.set(d.H.x + (d.F.x - d.H.x) * .7, d.H.y - L * .7, d.H.z + L * .2).applyMatrix4(M); v2.y = .12; F.lerp(v2, sm(w.fold || 0)); } const pole = v2.copy(d.pole).transformDirection(M); m3.extractRotation(M); e1.setFromRotationMatrix(m3, 'YXZ'); reach(v, d, H, F, pole, e1);
       const fi = b.fing[i]; if (fi !== undefined) { v.P[fi].yaw = (i ? -1 : 1) * (.18 + .1 * Math.sin(t * 2) + (A === 'claw' && (act.n % 2) === i ? bump(at, 0, hit * .8, hit) * .7 : 0)); }
     });
@@ -149,11 +151,11 @@ export function createBeastViews({ war, world, fx, audio, cam }) {
     after(w) { if (w.bi) { w.v.sync(); swell(w); } },
     frame(w, dt, D) {
       const u = w.u, d = u.def; if (D < 420 && d.voice && war.time > (w.vo || 0)) { w.vo = war.time + 4 + Math.random() * 9; if (w.vo1) audio.play(d.voice, u.pos, { vol: .7, pitch: (d.vp || 1) * (.92 + Math.random() * .16) }); w.vo1 = 1; }
-      if (u.under !== undefined) mound(w, dt, D);
+      if (u.under !== undefined) mound(w, dt, D); if (d.alien) ext?.frame(w, dt, D);
       if (d.drip && D < 120 && Math.random() < dt * 3 && w.bi?.mouth && w.bi.head >= 0) { v1.copy(w.bi.mouth).applyMatrix4(w.v.P[w.bi.head].m).applyMatrix4(w.v.group.matrix); fx.drip?.({ x: v1.x, y: v1.y, z: v1.z }); }
       if (u.act && u.act !== w.lastA) { w.lastA = u.act; if (u.act.k === 'bite' && w.bi?.chain.length) w.gulp = undefined; }
     },
-    dispose(w) { if (w.md) dropMound(w); },
+    dispose(w) { if (w.md) dropMound(w); if (w.u.def.alien) ext?.dispose(w); },
     gulp(w) { w.gulp = 0; },
     wreck(w, dt) { // it sinks down, the legs draw in like those of a dead spider, some roll over
       if (!w.v) return false; w.dt0 = (w.dt0 || 0) + dt; if (w.dt0 > (w.u.def.kind === 'sea' ? 14 : 6)) return false; if (w.u.def.kind === 'sea') { w.fold = clamp(w.dt0 / 3, 0, 1); w.fall = (w.fall || 0) - dt * Math.min(2, w.dt0 * .5); w.fr = damp(w.fr || 0, .5, .5, dt); all(w, Math.min(dt, .05), true); return true; } const u = w.u, D = u.def, b = w.bi || (w.bi = info(w.v)), g = D.gait; w.fold = clamp(w.dt0 / (g?.big > 1.5 ? 2.6 : 1.5), 0, 1); const roll = D.roll ?? (u.id % 2 ? 1 : -1) * (D.flip ? 2.7 : .35), h = b.at[b.hull].y; w.fv = (w.fv || 0) - 7 * dt; w.fall = (w.fall || 0) + w.fv * dt; const lo = D.deflate ? 0 : Math.min(0, -(h - b.drop - (D.lie ?? .32) * D.h)); if (w.fall < lo) { if (w.fv < -1.6) { fx.dust({ ...w.g }, { x: 0, y: .6, z: 0 }, clamp(D.h * .7, .6, 6), world.surface(w.g.x, w.g.z)); audio.play('beast_fall', w.g, { vol: clamp(D.h * .3, .4, 1.3), pitch: clamp(1.3 - D.h * .08, .6, 1.3) }); if (D.h > 6) cam?.shake?.(w.g, D.h * .12); } w.fall = lo; w.fv = Math.abs(w.fv) > 1.5 ? -w.fv * .14 : 0; } w.fr = damp(w.fr || 0, roll, 2.6, dt); w.fp = damp(w.fp || 0, .08, 2, dt); all(w, Math.min(dt, .05), true); return true;

@@ -7,7 +7,7 @@ import { createPlay } from './play.js';
 
 export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE }) {
   const $ = i => document.getElementById(i), B = document.body.classList, cv = $('view');
-  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval'], ['future', 'Future'], ['monsters', 'Monsters']];
+  const CATS = [['infantry', 'Infantry'], ['armor', 'Armor'], ['support', 'Support'], ['air', 'Air'], ['naval', 'Naval'], ['future', 'Future'], ['monsters', 'Monsters'], ['aliens', 'Aliens']];
   const LOOKS = [['golden', 'Golden hour'], ['day', 'Midday'], ['storm', 'Storm'], ['night', 'Night']];
   const D = Object.fromEntries(UNITS.map(u => [u.id, u])), T = Object.fromEntries(TEAMS.map(t => [t.id, t]));
   let team = TEAMS[0].id, cat = 'infantry', pick = null, count = 1, yaw = 0, ghost = null, ghostKey = '', sel = null, hov = null, look = 'golden', slow = false, paused = false, cine = false, started = false;

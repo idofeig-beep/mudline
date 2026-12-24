@@ -2,6 +2,7 @@
 // ---- weapons. type: bullet (instant ray + visible tracer), shell (flat, fast), arc (indirect), rocket (unguided), missile (guided), bomb, torp
 // rate: seconds between shots in a burst, burst: shots per burst, pause: seconds between bursts, err: aiming error in radians
 import { DEF as MON } from './data-monsters.js';
+import { DEF as ALN, WEAP } from './data-aliens.js';
 export const WPN = {
   rifle: { type: 'bullet', dmg: 31, pen: 1, rate: .11, burst: [2, 5], pause: [.45, 1.5], mag: 30, reload: 2.9, range: 230, best: 110, err: .0115, speed: 820, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
   ak: { type: 'bullet', dmg: 33, pen: 1.2, rate: .12, burst: [2, 4], pause: [.5, 1.6], mag: 30, reload: 2.9, range: 200, best: 90, err: .0135, speed: 740, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
@@ -57,7 +58,7 @@ const sea = (o) => ({ kind: 'sea', sight: 420, sig: 4, h: 5, ...o });
 export const DEF = {
   rifleman: inf({ w: ['rifle'], nades: 2, value: 1 }),
   gunner: inf({ w: ['mg'], spd: 4.6, value: 1.6 }),
-  sniper: inf({ w: ['sniper', 'pistol'], sight: 420, sig: .32, spd: 4.8, value: 2 }),
+  sniper: inf({ marks: 1, w: ['sniper', 'pistol'], sight: 420, sig: .32, spd: 4.8, value: 2 }),
   antitank: inf({ w: ['rpg', 'ak'], ammo: 5, spd: 4.9, value: 2, sig: .9 }),
   antiair: inf({ w: ['stinger', 'ak'], ammo: 5, spd: 4.8, value: 2, sight: 420 }),
   medic: inf({ w: ['ak'], value: 1.4 }),
@@ -102,4 +103,4 @@ export const DEF = {
   rhib: sea({ hp: 130, arm: [1, 1, 1, 1], spd: 20, acc: 4, turn: .8, w: ['hmg'], slew: 2.5, elev: [-.3, .8], crewN: 1, value: 2.5, ship: 'boat', cargo: ['rifleman', 'gunner', 'rifleman', 'rifleman'], sig: 2, h: 1.6, size: [1.2, 3.6] }),
 };
 
-Object.assign(DEF, MON);
+Object.assign(DEF, MON, ALN); Object.assign(WPN, WEAP);
