@@ -27,6 +27,9 @@ export const WEAPONS = {
   needle: { parts: ['needle'], al: 1, butt: [.05, -.38], lh: [0, .005, .0], muzzle: [0, .07, 1.10], mag: [0, .0, .13] },
   mortar: { parts: [], butt: [.0, -.225], lh: [0, 0, 0], muzzle: [0, .07, .5], mag: [0, 0, .2] },
 };
+/** set by knights.js: chooses the pose for blades, shafts, shields and bows */
+export const HOOK = { key: null };
+const mirQ = q => [q[0], q[1], q[2], q[3], -q[4], -q[5], q[6]], RGRIP = [-.55652, -.11843, .35245, .74299];
 // wrist frames on the reference rifle (measured from the original artist pose)
 const REF_L = [.0906, -.0081, .3491, -.4971, .3172, .6441, .4872], REF_R = [-.011, -.0147, -.0499, .5266, .3967, .6553, .3687];
 
@@ -48,7 +51,7 @@ export class Rig {
     this.armL = limb('LeftArm', 'LeftForeArm', 'LeftHand', [-1, 0, .2]); this.armR = limb('RightArm', 'RightForeArm', 'RightHand', [-1, 0, -.2]);
     // hand delta rotations while holding the reference rifle
     const rel = (R, name) => { qinv(q, 0, this.bq, I[name] * 4); const o = new Float32Array(4); qmul(o, 0, R, 3, q, 0); qnorm(o, 0); return o; };
-    this.refL = rel(REF_L, 'LeftHand'); this.refR = rel(REF_R, 'RightHand');
+    this.refS = rel(mirQ([-REF_R[0], ...REF_R.slice(1)]), 'LeftHand'); this.refL = rel(REF_L, 'LeftHand'); this.refR = rel(REF_R, 'RightHand');
     // finger chains relative to their hand for: hold (artist pose), open (bind pose), fist (curled)
     this.fingers = ['Left', 'Right'].map(side => {
       const h = I[side + 'Hand'], list = []; B.forEach((b, i) => { if (b.n.startsWith(side + 'Hand') && i !== h) list.push(i); });
@@ -64,7 +67,10 @@ export class Rig {
         });
         return { gq, gp };
       };
-      return { h, list, hold: build('hold'), open: build('open'), fist: build('fist') };
+      // a fist around a shaft: every finger bends about the axis that runs across the hand
+      const grip = build('hold'), fist = build('fist'), F1 = I[side + 'HandIndex1'], F4 = I[side + 'HandPinky1'] ?? I[side + 'HandRing1'], ax = this.V(F1, F4), al = Math.hypot(...ax), dir = this.V(h, I[side + 'HandMiddle1']), mi = list.indexOf(I[side + 'HandMiddle3'] ?? I[side + 'HandMiddle2']), tip = [0, 1, 2].map(k => fist.gp[mi * 3 + k] - dir[k]), nx = ax[1] * dir[2] - ax[2] * dir[1], ny = ax[2] * dir[0] - ax[0] * dir[2], nz = ax[0] * dir[1] - ax[1] * dir[0], sg = nx * tip[0] + ny * tip[1] + nz * tip[2] > 0 ? 1 : -1, wp = { [h]: [0, 0, 0] }, wd = { [h]: new Float32Array([0, 0, 0, 1]) };
+      list.forEach((i, k) => { const p = B[i].p, off = this.V(p, i); qrot(v, 0, wd[p] || wd[h], 0, ...off); const base = wp[p] || wp[h]; wp[i] = [base[0] + v[0], base[1] + v[1], base[2] + v[2]]; if (/Thumb/.test(B[i].n)) { fist.gq.set(grip.gq.subarray(k * 4, k * 4 + 4), k * 4); fist.gp.set(grip.gp.subarray(k * 3, k * 3 + 3), k * 3); wd[i] = wd[h]; return; } const n = +B[i].n.slice(-1) || 1, a = [0, 1.15, 2.55, 3.35, 3.5][n] * .5 * sg, s = Math.sin(a) / al; wd[i] = new Float32Array([ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(a)]); fist.gq.set(wd[i], k * 4); fist.gp.set(wp[i], k * 3); });
+      return { h, list, hold: build('hold'), open: build('open'), fist };
     });
     // useful bind offsets
     this.chest = I.Spine2; this.shoulderR = this.V(I.Spine2, I.RightArm); this.shoulderL = this.V(I.Spine2, I.LeftArm);
@@ -85,7 +91,7 @@ export class Gait {
 
 // ------------------------------------------------------------------ authored stances
 // angles in degrees [pitch(+forward), yaw(+left), roll(+ = right side down... leaning left is +)], metres in model space (origin between the feet, +Z facing)
-function mk(o, base) {
+export function mk(o, base) {
   const p = base ? base.slice() : new Float32Array(P.N), q = (i, a) => a && qypr(p, i, (a[1] || 0) * D2R, (a[0] || 0) * D2R, (a[2] || 0) * D2R), v = (i, a) => a && p.set(a, i), n = (i, a) => a !== undefined && (p[i] = a);
   if (!base) { for (const i of QUATS) p[i + 3] = 1; p[P.hLw] = p[P.hRw] = 1; v(P.kL, [.15, 0, 1]); v(P.kR, [-.15, 0, 1]); v(P.eL, [.6, -1, .1]); v(P.eR, [-.8, -.8, -.2]); }
   v(P.pel, o.pel); q(P.pelQ, o.pelR); q(P.chQ, o.ch); q(P.hdQ, o.hd); v(P.fL, o.fL); q(P.fLq, o.fLr); v(P.kL, o.kL); v(P.fR, o.fR); q(P.fRq, o.fRr); v(P.kR, o.kR);
@@ -152,7 +158,8 @@ export class SoldierAnim {
     const i = this.in; if (i.seat) return i.seat;
     if (i.wounded) return i.wounded; // 'woundBack' | 'woundSit' | 'woundAim' | 'crawl'
     if (i.action && ACTIONS[i.action] && ACTIONS[i.action].base) return ACTIONS[i.action].base;
-    const sp = this.speedS;
+    const sp = this.speedS, W = WEAPONS[i.weapon];
+    if (W?.cls && HOOK.key && i.stance !== 'prone') { const k = HOOK.key(W, i, sp); if (k) return k; }
     if (i.stance === 'prone') return sp > .15 ? 'crawl' : i.hide ? 'proneHide' : i.up > .5 ? 'proneAim' : 'prone';
     if (i.tube) return i.stance === 'crouch' ? (i.up > .5 ? 'tubeKneel' : 'crouch') : i.up > .5 ? 'tubeAim' : 'tubeCarry';
     if (i.stance === 'crouch') return i.blind ? 'blind' : i.hide ? 'hide' : i.up > .5 ? 'crouchAim' : 'crouch';
@@ -174,13 +181,13 @@ export class SoldierAnim {
     else if (i.stance === 'prone') this.crawl(T_, dt);
     if (i.lean) this.applyLean(T_, i.lean);
     if (i.limp > 0 && loco > 0) { const s = Math.sin(this.phase * Math.PI * 2); T_[P.pel + 1] -= .05 * i.limp * Math.max(0, s); qypr(q0, 0, 0, .12 * i.limp, .1 * i.limp * s); qmul(T_, P.chQ, T_, P.chQ, q0, 0); }
-    if (i.action && ACTIONS[i.action]) ACTIONS[i.action].f(T_, clamp(i.t / i.dur, 0, 1), i, this);
+    this.strHand = this.draw = this.nock = 0; if (i.action && ACTIONS[i.action]) ACTIONS[i.action].f(T_, clamp(i.t / i.dur, 0, 1), i, this);
     // breathing and small weight shifts
     const b = Math.sin(this.breath * 1.7), am = .6 + i.tired; qypr(q0, 0, noise1(this.breath * .21) * .03, b * .011 * am, noise1(this.breath * .17 + 9) * .014); qmul(T_, P.chQ, T_, P.chQ, q0, 0); T_[P.pel + 1] += b * .0025 * am; if (!loco && i.stance !== 'prone') T_[P.pel] += noise1(this.breath * .13) * .018;
     // weapon wobble
     T_[P.w] += noise1(this.breath * .5 + 3) * .004; T_[P.w + 1] += b * .003 * am;
     // aiming: torso follows the target sideways; the weapon itself is pointed exactly in solve()
-    const aw = T_[P.aim]; if (aw > .5) { const lim = i.stance === 'prone' ? .45 : 1.1, ay = clamp(i.aimYaw, -lim, lim); qypr(q0, 0, ay * .85, 0); qmul(T_, P.chQ, q0, 0, T_, P.chQ); qypr(q0, 0, 0, clamp(i.aimPitch, -.7, .5) * .55); qmul(T_, P.chQ, T_, P.chQ, q0, 0); qypr(q0, 0, i.aimYaw, i.aimPitch * .9 + .16, -.2); qnlerp(T_, P.hdQ, T_, P.hdQ, q0, 0, .9); if (!loco && i.stance !== 'prone') { qypr(q0, 0, ay * .35, 0); qmul(T_, P.pelQ, q0, 0, T_, P.pelQ); } }
+    const aw = T_[P.aim]; if (aw > .5) { const lim = i.stance === 'prone' ? .45 : i.seat ? 2.5 : 1.1, ay = clamp(i.aimYaw, -lim, lim); qypr(q0, 0, ay * .85, 0); qmul(T_, P.chQ, q0, 0, T_, P.chQ); qypr(q0, 0, 0, clamp(i.aimPitch, -.7, .5) * .55); qmul(T_, P.chQ, T_, P.chQ, q0, 0); qypr(q0, 0, i.aimYaw, i.aimPitch * .9 + .16, -.2); qnlerp(T_, P.hdQ, T_, P.hdQ, q0, 0, .9); if (!loco && i.stance !== 'prone') { qypr(q0, 0, ay * .35, 0); qmul(T_, P.pelQ, q0, 0, T_, P.pelQ); } }
     else if (!i.wounded || i.wounded !== 'woundBack') { qypr(q0, 0, clamp(i.lookYaw, -1.2, 1.2), clamp(i.lookPitch, -.7, .7)); qmul(T_, P.hdQ, q0, 0, T_, P.hdQ); }
     if (i.suppressed > .05) { qypr(q0, 0, 0, .3 * i.suppressed); qmul(T_, P.chQ, T_, P.chQ, q0, 0); T_[P.pel + 1] -= .06 * i.suppressed * (i.stance === 'stand' ? 1 : .4); }
     // slope: lying bodies follow the ground, standing ones place each foot
@@ -313,11 +320,12 @@ export class SoldierAnim {
   }
   arm(s, C, W, cx, cy, cz) {
     const R = this.rig, I = R.ix, q = this.q, p = this.p, bp = R.bp, L = s ? R.armR : R.armL, sh = s ? I.RightShoulder : I.LeftShoulder, ref = s ? REF_R : REF_L, rr = s ? R.refR : R.refL, oH = s ? P.hR : P.hL, oQ = s ? P.hRq : P.hLq, oW = s ? P.hRw : P.hLw, oE = s ? P.eR : P.eL, S2 = I.Spine2;
-    let tx, ty, tz; const w = (!s && !W.lh) ? 0 : clamp(C[oW], 0, 1);
+    let tx, ty, tz; const w = (!s && !W.lh) ? 0 : clamp(C[oW], 0, 1), sh2 = !s && W.shaft;
     // on the weapon
-    const d = s ? null : W.lh || [0, 0, 0]; qrot(v1, 0, this.wQ, 0, ref[0] + (s ? 0 : d[0]), ref[1] + (s ? 0 : d[1]), ref[2] + (s ? 0 : d[2])); tx = this.wPos[0] + v1[0]; ty = this.wPos[1] + v1[1]; tz = this.wPos[2] + v1[2]; qmul(q1, 0, this.wQ, 0, rr, 0);
+    const d = s ? null : W.lh || [0, 0, 0]; if (sh2) qrot(v1, 0, this.wQ, 0, -REF_R[0] + d[0], REF_R[1] + d[1], REF_R[2] + d[2]); else qrot(v1, 0, this.wQ, 0, ref[0] + (s ? 0 : d[0]), ref[1] + (s ? 0 : d[1]), ref[2] + (s ? 0 : d[2])); tx = this.wPos[0] + v1[0]; ty = this.wPos[1] + v1[1]; tz = this.wPos[2] + v1[2]; qmul(q1, 0, this.wQ, 0, sh2 ? R.refS : rr, 0);
     if (!s && W.lhv) { qypr(q0, 0, 0, 0, -.5); qmul(q0, 0, this.wQ, 0, q0, 0); qmul(q1, 0, q0, 0, rr, 0); }
     if (w < .999) { qrot(v2, 0, C, P.chQ, C[oH], C[oH + 1], C[oH + 2]); tx = lerp(cx + v2[0], tx, w); ty = lerp(cy + v2[1], ty, w); tz = lerp(cz + v2[2], tz, w); qmul(q2, 0, C, P.chQ, C, oQ); qnlerp(q1, 0, q2, 0, q1, 0, w); }
+    if (s && W.bow && this.strHand > 0) { const k = this.strHand; qrot(v2, 0, this.wQ, 0, 0, 0, -lerp(.178, .70, this.draw) - .095); tx = lerp(tx, this.wPos[0] + v2[0], k); ty = lerp(ty, this.wPos[1] + v2[1], k); tz = lerp(tz, this.wPos[2] + v2[2], k); qmul(q2, 0, this.wQ, 0, RGRIP, 0); qnlerp(q1, 0, q1, 0, q2, 0, k); }
     // collar bone follows a little when the hand reaches far or high
     const sb = sh * 4, a = R.parent[sh]; qrot(v0, 0, q, a * 4, bp[sh * 3] - bp[a * 3], bp[sh * 3 + 1] - bp[a * 3 + 1], bp[sh * 3 + 2] - bp[a * 3 + 2]); for (let k = 0; k < 3; k++) p[sh * 3 + k] = p[a * 3 + k] + v0[k];
     const ax = bp[L.a * 3] - bp[sh * 3], ay = bp[L.a * 3 + 1] - bp[sh * 3 + 1], az = bp[L.a * 3 + 2] - bp[sh * 3 + 2]; qrot(v0, 0, C, P.chQ, ax, ay, az);
@@ -330,7 +338,7 @@ export class SoldierAnim {
     // forearm takes over part of the wrist twist
     qinv(q0, 0, q, fb); qmul(q2, 0, q0, 0, q1, 0); const dx = bp[h * 3] - bp[L.m * 3], dy = bp[h * 3 + 1] - bp[L.m * 3 + 1], dz = bp[h * 3 + 2] - bp[L.m * 3 + 2], dl = L.l2, pr = (q2[0] * dx + q2[1] * dy + q2[2] * dz) / dl; let tw = 2 * Math.atan2(pr, q2[3]); tw = wrap(tw) * .55; const sT = Math.sin(tw / 2) / dl; q3[0] = dx * sT; q3[1] = dy * sT; q3[2] = dz * sT; q3[3] = Math.cos(tw / 2); qmul(q, fb, q, fb, q3, 0);
     // fingers: rigid grip shapes, blended when the hand opens
-    const F = R.fingers[s], op = C[s ? P.opR : P.opL], n = F.list.length, A_ = F.hold, B_ = F.open;
+    const F = R.fingers[s], op = C[s ? P.opR : P.opL], n = F.list.length, A_ = W.cls || s && this.strHand > .5 ? F.fist : F.hold, B_ = F.open;
     for (let i = 0; i < n; i++) { const b = F.list[i], i4 = i * 4, i3 = i * 3; if (op > .01) { qnlerp(q2, 0, A_.gq, i4, B_.gq, i4, op); qmul(q, b * 4, q1, 0, q2, 0); qrot(v0, 0, q1, 0, lerp(A_.gp[i3], B_.gp[i3], op), lerp(A_.gp[i3 + 1], B_.gp[i3 + 1], op), lerp(A_.gp[i3 + 2], B_.gp[i3 + 2], op)); } else { qmul(q, b * 4, q1, 0, A_.gq, i4); qrot(v0, 0, q1, 0, A_.gp[i3], A_.gp[i3 + 1], A_.gp[i3 + 2]); } p[b * 3] = p[h * 3] + v0[0]; p[b * 3 + 1] = p[h * 3 + 1] + v0[1]; p[b * 3 + 2] = p[h * 3 + 2] + v0[2]; }
   }
   // two-bone IK; the bend goes toward the pole direction

@@ -119,7 +119,9 @@ const FRAG_HEAD = `
 varying vec4 vTint; varying vec4 vMat; varying vec3 vObj; varying vec3 vObjN;
 uniform sampler2D uDetail, uCamo; uniform vec3 uTeam, uTint, uGear, uPalA, uPalB, uPalC; uniform float uBurn, uSeed, uCamoScale, uCamoOn, uDirtH, uDirt, uDetailScale, uBandWear, uAge;
 uniform float uKnee, uSplat, uPanel, uFar; uniform vec4 uMud, uMuz, uHit[MAX_HIT], uHitD[MAX_HIT]; uniform vec3 uVar, uWet; uniform int uHitN; float gWet, gBare, gH, gStow, gSoot, gMud0;
-uniform mat4 uBand[${MAX_BANDS}]; uniform float uBandG[${MAX_BANDS}]; uniform float uBandS[${MAX_BANDS}]; uniform int uBands; uniform sampler2D uMarks; uniform float uGain, uNum;
+uniform mat4 uBand[${MAX_BANDS}]; uniform float uBandG[${MAX_BANDS}]; uniform float uBandS[${MAX_BANDS}]; uniform int uBands; uniform sampler2D uMarks; uniform float uGain, uNum, uCloth;
+#define CLOTH (uCloth>.01?.07+min(.95,dot(base,vec3(.4,.45,.15))*uCloth*.85):.8)
+
 vec3 gTri; vec3 gDet; float gBand;
 float ss(float a,float b,float x){ x=clamp((x-a)/(b-a),0.,1.); return x*x*(3.-2.*x); }
 // one lookup from the main side; far away nobody sees the difference
@@ -137,10 +139,10 @@ const COLOR = `
     if(abs(vMat.a-.102)<.02){ float e=normalize(vObjN+vec3(0.,.04,0.)).z; vec3 ir=mix(vec3(.055,.030,.014),vec3(.035,.060,.075),step(.72,fract(uSeed*3.7))); base=mix(vec3(.30,.27,.25)*ss(.1,.75,e),ir*(1.3-ss(.90,.985,e)*.7),ss(.872,.890,e)); base=mix(base,vec3(.004),ss(.972,.980,e)); base/=uGain; }
     if(abs(vMat.a-.2)<.02){ float tn=fract(uSeed*5.13); base*=mix(vec3(.30,.215,.17),vec3(.80,.76,.72),ss(.0,.55,tn))*(1.-.45*ss(.52,.75,big.b*.6+gDet.r*.4)); }
     if(abs(vMat.a-.149)<.02){ gStow=1.; base=vTint.rgb*vTint.rgb*(.85+.3*big.b); }
-    if(vMat.a>.47&&vMat.a<.53) base=uTeam*.8/uGain; // painted in the colour of the side
+    if(vMat.a>.47&&vMat.a<.53) base=uTeam*CLOTH/uGain; // painted in the colour of the side
     base*=mix(vec3(1.),uTint,cloth); base*=mix(vec3(1.),uGear,gear);
   #else
-    if(vMat.a>.125&&vMat.a<.175){ gStow=1.; base=vTint.rgb*vTint.rgb/uGain*(.55+.75*big.r+.25*gDet.b)*uVar; } else if(vMat.a>.47&&vMat.a<.53){ gStow=1.; base=uTeam*.8/uGain; }
+    if(vMat.a>.125&&vMat.a<.175){ gStow=1.; base=vTint.rgb*vTint.rgb/uGain*(.55+.75*big.r+.25*gDet.b)*uVar; } else if(vMat.a>.47&&vMat.a<.53){ gStow=1.; base=uTeam*CLOTH/uGain; }
     else if(uCamoOn>.5){ vec3 cq=vObj*uCamoScale+uSeed*.07, cm=NEAR?triTex(uCamo,cq).rgb:uniTex(uCamo,cq,PX*uCamoScale).rgb; vec3 pc=mix(uPalA,uPalB,cm.r); pc=mix(pc,uPalC,cm.g*(1.-cm.b)); float lum=clamp(dot(base,vec3(.3,.5,.2))*5.2*uTint.x,.4,1.5); base=mix(base,pc*lum,vMat.b); }
     else base=mix(base,base*uTint,vMat.b);
   #endif
@@ -233,12 +235,12 @@ const keyS = () => 'unit-s', keyV = () => 'unit-v';
 /** a fresh material; `wear(m, look)` dresses it. Materials are pooled, never thrown away. */
 export function material(soldier, o = {}) {
   const m = new T.MeshStandardMaterial({ map: WHITE, normalMap: FLAT, ...o }), v = x => ({ value: x }), V4 = (...a) => new T.Vector4(...a), c = () => ({ value: new T.Color(1, 1, 1) });
-  m.userData.u = { ...shared, uTeam: c(), uTint: c(), uGear: c(), uVar: c(), uPalA: c(), uPalB: c(), uPalC: c(), uBurn: v(0), uSeed: v(0), uCamoOn: v(0), uCamoScale: v(.16), uDirtH: v(1), uDirt: v(1), uDetailScale: v(.9), uDetailAmp: v(.3), uBandWear: v(1), uBand: v(Array.from({ length: MAX_BANDS }, () => new T.Matrix4())), uBandS: v(new Array(MAX_BANDS).fill(0)), uBandG: v(new Array(MAX_BANDS).fill(-9)), uBands: v(0), uGain: v(1), uNum: v(11), uOrm: v(PLAIN), uGlow: v(new T.Vector4(0, 0, 0, 0)), uGloss: v(0),
+  m.userData.u = { ...shared, uTeam: c(), uTint: c(), uGear: c(), uVar: c(), uPalA: c(), uPalB: c(), uPalC: c(), uBurn: v(0), uSeed: v(0), uCamoOn: v(0), uCamoScale: v(.16), uDirtH: v(1), uDirt: v(1), uDetailScale: v(.9), uDetailAmp: v(.3), uBandWear: v(1), uBand: v(Array.from({ length: MAX_BANDS }, () => new T.Matrix4())), uBandS: v(new Array(MAX_BANDS).fill(0)), uBandG: v(new Array(MAX_BANDS).fill(-9)), uBands: v(0), uGain: v(1), uNum: v(11), uOrm: v(PLAIN), uGlow: v(new T.Vector4(0, 0, 0, 0)), uGloss: v(0), uCloth: v(0),
     uMud: v(V4(0, 0, 0, 1.6)), uWet: v(new T.Vector3()), uMuz: v(V4(0, -99, 0, 0)), uHit: v(Array.from({ length: MAX_HIT }, () => V4(0, -99, 0, .01))), uHitD: v(Array.from({ length: MAX_HIT }, () => V4(0, 0, 1, 0))), uHitN: v(0), uAge: v(.3), uKnee: v(0), uSplat: v(1), uPanel: v(0), uFar: v(0), uScroll: v(new T.Vector2()) };
   if (soldier) m.defines = { ...m.defines, SOLDIER: '' }; m.defaultAttributeValues = { aTrk: [0, 0, 0, 1] }; m.customProgramCacheKey = soldier ? keyS : keyV; m.onBeforeCompile = patch; return m;
 }
 export function dress(m, L) {
-  const u = m.userData.u; m.map = L.map; m.normalMap = L.nrm; u.uOrm.value = L.orm; u.uGloss.value = L.gloss || 0; u.uGlow.value.set(0, 0, 0, 0); u.uTint.value.copy(L.tint); u.uGear.value.copy(L.gear); u.uPalA.value.copy(L.pal[0]); u.uPalB.value.copy(L.pal[1]); u.uPalC.value.copy(L.pal[2]); u.uCamoOn.value = L.camoOn; u.uCamoScale.value = L.camoScale; u.uDirtH.value = L.dirtH; u.uDirt.value = L.dirt; u.uDetailScale.value = L.detailScale; u.uDetailAmp.value = L.detailAmp; u.uBandWear.value = L.bandWear; u.uBand.value = L.M; u.uBandS.value = L.S; u.uBandG.value = L.G; u.uBands.value = L.n; u.uGain.value = L.gain; u.uPanel.value = L.panel; u.uSplat.value = L.splat;
+  const u = m.userData.u; m.map = L.map; m.normalMap = L.nrm; u.uOrm.value = L.orm; u.uGloss.value = L.gloss || 0; u.uCloth.value = L.cloth || 0; u.uGlow.value.set(0, 0, 0, 0); u.uTint.value.copy(L.tint); u.uGear.value.copy(L.gear); u.uPalA.value.copy(L.pal[0]); u.uPalB.value.copy(L.pal[1]); u.uPalC.value.copy(L.pal[2]); u.uCamoOn.value = L.camoOn; u.uCamoScale.value = L.camoScale; u.uDirtH.value = L.dirtH; u.uDirt.value = L.dirt; u.uDetailScale.value = L.detailScale; u.uDetailAmp.value = L.detailAmp; u.uBandWear.value = L.bandWear; u.uBand.value = L.M; u.uBandS.value = L.S; u.uBandG.value = L.G; u.uBands.value = L.n; u.uGain.value = L.gain; u.uPanel.value = L.panel; u.uSplat.value = L.splat;
   u.uVar.value.setRGB(1, 1, 1); u.uBurn.value = 0; u.uSeed.value = Math.random() * 10; u.uNum.value = 11 + Math.floor(Math.random() * 88); u.uMud.value.set(0, 0, 0, 1.6); u.uWet.value.set(0, 0, 0); u.uMuz.value.set(0, -99, 0, 0); u.uHitN.value = 0; u.next = 0; u.uAge.value = .3; u.uKnee.value = 0; u.uFar.value = 0; u.uScroll.value.set(0, 0); return m;
 }
 // remember a hit (model space): kind 0 bullet, 1 penetration, 2 glancing dent, 3 scorch; on people: blood stain

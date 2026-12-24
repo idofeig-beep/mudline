@@ -28,7 +28,7 @@ export function manual(u, dt) {
   if (!busy) u.status = u.action?.startsWith('reload') ? 'Reloading' : 'Under your control';
 }
 /** walking wish for Man.walk */
-export const stride = u => { const P = u.pilot, W = u.war.world, d = W.depth(u.pos.x, u.pos.z); let v = u.action && u.action !== 'reload' && u.action !== 'throw' ? 0 : u.stance === 'prone' ? .9 : u.stance === 'crouch' ? 2.3 : u.dashing ? 6.6 : P.zoom ? 2.1 : 4.3; v *= (u.def.spd / 5.4) * (u.limp ? .65 : 1); if (d > .15 && u.pos.y < .2) v *= clamp(1 - d * .6, .4, 1); return v; };
+export const stride = u => { const P = u.pilot, W = u.war.world, d = W.depth(u.pos.x, u.pos.z); let v = u.action?.startsWith('m_') ? 1.4 : u.action && u.action !== 'reload' && u.action !== 'throw' ? 0 : u.stance === 'prone' ? .9 : u.stance === 'crouch' ? 2.3 : u.dashing ? 6.6 : P.zoom ? 2.1 : 4.3; if (u.def.blow && !u.dashing && u.stance === 'stand') v = P.zoom ? 1.9 : 3.4; v *= (u.def.spd / 5.4) * (u.limp ? .65 : 1); if (d > .15 && u.pos.y < .2) v *= clamp(1 - d * .6, .4, 1); return v; };
 // the action key: get a wounded friend up, repair a vehicle, lay a mine
 function help(u, P, dt) {
   const war = u.war, D = u.def; u.can = ''; let b = null, bd = 2.6; war.grid.each(u.pos.x, u.pos.z, 9, f => { if (f === u || f.team !== u.team || !f.alive || f.inside) return; const d = f.dist(u); if (f.def.kind === 'man') { if (f.down && !(f.fall > 0) && d < bd) { bd = d; b = f; } } else if (D.id === 'engineer' && f.def.kind === 'veh' && (f.hp < f.maxHp * .99 || f.lostTrack) && d < f.def.size[1] + 2.4 && !b) b = f; });
@@ -38,7 +38,7 @@ function help(u, P, dt) {
   else { if (u.action !== 'repair') u.act('repair', 4); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * .055 * dt); if (b.hp > b.maxHp * .5) b.fix?.(); u.status = 'Repairing'; }
 }
 function shootMan(u, P, dt) {
-  const war = u.war, now = war.time, w = u.gun(), d = w.def, A = war.arsenal; u.heat = Math.max(0, (u.heat || 0) - dt * 1.6);
+  if (u.medFire) return u.medFire(P, dt); const war = u.war, now = war.time, w = u.gun(), d = w.def, A = war.arsenal; u.heat = Math.max(0, (u.heat || 0) - dt * 1.6);
   if (d.type === 'arc') return mortar(u, P, w);
   if (w.mag <= 0 && !(w.reload > 0) && w.total > 0) u.reloadNow(); if (!P.fire || u.action || u.upS < .7 || !u.ready(w)) return; const m = u.muzzle();
   if (d.type === 'bullet' || d.type === 'ray') {

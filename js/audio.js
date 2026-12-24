@@ -51,16 +51,46 @@ Object.assign(D, {
   beast_bite: { ref: 9, max: 280, lim: 5, gap: .05, g: .6 }, beast_gulp: { ref: 8, max: 200, lim: 3, gap: .15, g: .55 }, beast_splat: { ref: 9, max: 260, lim: 4, gap: .08, g: .5 }, beast_pop: { ref: 16, max: 600, lim: 2, gap: .2, g: .6 }, beast_birth: { ref: 9, max: 220, lim: 2, gap: .3, g: .45 }, beast_spit: { ref: 12, max: 420, lim: 4, gap: .08, g: .5 }, beast_acid: { ref: 7, max: 170, lim: 4, gap: .3, g: .4 }, beast_whip: { ref: 9, max: 260, lim: 4, gap: .08, g: .45 }, beast_die: { ref: 16, max: 600, lim: 3, gap: .2, g: .55 }, bug_die: { ref: 12, max: 420, lim: 3, gap: .15, g: .48 },
   beast_step: { ref: 8, max: 200, lim: 5, gap: .07, g: .42 }, beast_step_huge: { ref: 30, max: 900, lim: 4, gap: .15, g: .6 }, beast_slam: { ref: 16, max: 700, lim: 4, gap: .08, g: .6 }, beast_fall: { ref: 15, max: 600, lim: 3, gap: .15, g: .6 }, beast_burst: { ref: 22, max: 900, lim: 3, gap: .2, g: .66 }, beast_dig: { ref: 10, max: 220, lim: 3, gap: .25, g: .42 }, beast_shell: { ref: 9, max: 240, lim: 3, gap: .2, g: .5 }, beast_roll: { ref: 10, max: 240, lim: 4, gap: .1, g: .42 }, beast_skitter: { ref: 4, max: 90, lim: 5, gap: .06, g: .4 }, beast_pad: { ref: 5, max: 110, lim: 5, gap: .06, g: .42 }
 });
+// swords, shields, bows, horns, horses and siege engines (tools/build/build_snd_med.py), packed in med.bin
+Object.assign(D, {
+  m_swing: { ref: 4, max: 70, lim: 6, gap: 0.06, g: 0.34 },
+  m_yell: { ref: 9, max: 300, lim: 5, gap: 0.18, g: 0.42 },
+  m_clang: { ref: 9, max: 360, lim: 8, gap: 0.05, g: 0.5 },
+  m_steel: { ref: 11, max: 420, lim: 5, gap: 0.06, g: 0.55 },
+  m_cut: { ref: 6, max: 150, lim: 5, gap: 0.05, g: 0.48 },
+  m_block: { ref: 8, max: 300, lim: 6, gap: 0.05, g: 0.52 },
+  m_shield: { ref: 8, max: 240, lim: 7, gap: 0.04, g: 0.46 },
+  m_stick: { ref: 6, max: 150, lim: 7, gap: 0.04, g: 0.4 },
+  m_break: { ref: 13, max: 460, lim: 3, gap: 0.12, g: 0.62 },
+  m_plant: { ref: 6, max: 150, lim: 4, gap: 0.1, g: 0.45 },
+  m_mail: { ref: 3, max: 45, lim: 5, gap: 0.08, g: 0.3 },
+  m_bow: { ref: 7, max: 240, lim: 8, gap: 0.035, g: 0.46 },
+  m_draw: { ref: 3, max: 50, lim: 4, gap: 0.1, g: 0.32 },
+  m_xbow: { ref: 9, max: 360, lim: 5, gap: 0.05, g: 0.55 },
+  m_ballista: { ref: 17, max: 800, lim: 3, gap: 0.1, g: 0.74 },
+  m_charge: { ref: 26, max: 900, lim: 2, gap: 1.5, g: 0.62 },
+  m_horn: { ref: 38, max: 1600, lim: 2, gap: 2, g: 0.62 },
+  m_reform: { ref: 30, max: 1100, lim: 2, gap: 2, g: 0.46 },
+  m_neigh: { ref: 14, max: 520, lim: 3, gap: 0.35, g: 0.5 },
+  m_snort: { ref: 5, max: 90, lim: 3, gap: 0.5, g: 0.4 },
+  m_trumpet: { ref: 26, max: 1200, lim: 3, gap: 0.5, g: 0.66 },
+  m_rumble: { ref: 12, max: 260, lim: 2, gap: 1, g: 0.42 },
+  m_winch: { ref: 8, max: 220, lim: 4, gap: 0.2, g: 0.4 },
+  m_treb: { ref: 22, max: 900, lim: 3, gap: 0.2, g: 0.74 },
+  m_cannon: { ref: 34, max: 2600, lim: 3, gap: 0.08, g: 0.86, far: 'cannon_far', fd: 420 },
+  m_ram: { ref: 6, max: 140, lim: 3, gap: 0.3, g: 0.4 },
+  m_stone: { ref: 19, max: 900, lim: 5, gap: 0.06, g: 0.72 },
+});
 for (const k of ['mud', 'grass', 'hard', 'water']) D['step_' + k] = { ref: 2.2, max: 38, lim: 5, gap: .05, g: k === 'water' ? .42 : .34 };
 const LOOPS = { tank_engine: [10, 420, .8], tank_tracks: [8, 260, .55], truck_engine: [7, 260, .6], heli_main: [19, 1000, .85], heli_small: [15, 800, .75], jet_loop: [20, 900, .62], prop_drone: [9, 450, .5], fpv_buzz: [5, 200, .5], boat_engine: [9, 420, .7], ship_engine: [20, 700, .75], turret_whine: [3.5, 60, .35], fire_loop: [6, 130, .7],
-  walker_hum: [5, 150, .4], servo_run: [4, 120, .4], hover_hum: [7, 240, .45], manta_hum: [10, 360, .45], halo_hum: [15, 420, .5], wasp_swarm: [6, 220, .42], beam_loop: [9, 420, 1.5], mend_loop: [7, 160, 1.1], jet_small: [6, 220, .9], wings_loop: [7, 240, .55], al_hover: [11, 380, .42], al_jet: [16, 700, .5] };
+  walker_hum: [5, 150, .4], servo_run: [4, 120, .4], hover_hum: [7, 240, .45], manta_hum: [10, 360, .45], halo_hum: [15, 420, .5], wasp_swarm: [6, 220, .42], beam_loop: [9, 420, 1.5], mend_loop: [7, 160, 1.1], jet_small: [6, 220, .9], wings_loop: [7, 240, .55], al_hover: [11, 380, .42], al_jet: [16, 700, .5], m_cart: [6, 160, .6] };
 
 // everything a unit does except shooting is held back a little, so the guns stand out
 const ENG = .42; for (const k in D) if (/^(step|reload|casing|bodyfall|pin|grenade|shout|radio|metal_creak|sonar|pain|death|splash)/.test(k)) D[k].g *= .75;
 
 export function createAudio({ R, world } = {}) {
   let ctx = null, man = null, bin = null, master, comp, bus = {}, vol = .8, ts = 1, open = false; const buf = {}, last = {}, live = {}, loops = new Set(), last2 = {}, L = { x: 0, y: 0, z: 0 }, right = new THREE.Vector3(1, 0, 0), noop = { move() {}, set() {}, stop() {} };
-  const load = (async () => { try { [man, bin] = await Promise.all([fetch(base + 'snd.json').then(r => r.json()), getBin(base + 'snd.bin')]); for (const pack of ['fut', 'beast', 'alien']) try { const [m, b] = await Promise.all([fetch(base + pack + '.json').then(r => r.json()), getBin(base + pack + '.bin')]); for (const k of ['one', 'loop']) for (const n in m[k]) { man[k][n] = m[k][n]; (Array.isArray(m[k][n][0]) ? m[k][n] : [m[k][n]]).forEach(v => { v.b = b; }); } } catch (e) { console.warn('audio', e); } } catch (e) { console.warn('audio', e); } })();
+  const load = (async () => { try { [man, bin] = await Promise.all([fetch(base + 'snd.json').then(r => r.json()), getBin(base + 'snd.bin')]); for (const pack of ['fut', 'beast', 'alien', 'med']) try { const [m, b] = await Promise.all([fetch(base + pack + '.json').then(r => r.json()), getBin(base + pack + '.bin')]); for (const k of ['one', 'loop']) for (const n in m[k]) { man[k][n] = m[k][n]; (Array.isArray(m[k][n][0]) ? m[k][n] : [m[k][n]]).forEach(v => { v.b = b; }); } } catch (e) { console.warn('audio', e); } } catch (e) { console.warn('audio', e); } })();
   const decode = async (key, v) => { try { buf[key] = await ctx.decodeAudioData((v.b || bin).slice(v[0], v[0] + v[1])); } catch { } };
   async function start() {
     if (ctx) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC({ latencyHint: 'interactive' }); master = ctx.createGain(); master.gain.value = vol; comp = ctx.createDynamicsCompressor(); comp.threshold.value = -13; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = .006; comp.release.value = .16; const up = ctx.createGain(), lim = ctx.createDynamicsCompressor(); up.gain.value = 2.3; lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .05; master.connect(comp).connect(up).connect(lim).connect(ctx.destination); /* lift the whole mix to a normal game level, never clipping */ for (const [k, g] of [['gun', .95], ['world', .9], ['eng', ENG], ['amb', .24]]) { bus[k] = ctx.createGain(); bus[k].gain.value = g; bus[k].connect(master); }

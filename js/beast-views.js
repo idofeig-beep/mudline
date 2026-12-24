@@ -9,7 +9,7 @@ const m1 = M4(), m2 = M4(), m3 = M4(), inv = M4(), v1 = V3(), v2 = V3(), v3 = V3
 const frame3 = (o, dir, pole, x, y, z) => { v4.copy(dir).normalize(); v5.copy(pole).addScaledVector(v4, -pole.dot(v4)); if (v5.lengthSq() < 1e-8) v5.set(0, 0, 1).addScaledVector(v4, -v4.z); v5.normalize(); return o.makeBasis(v4, v5, v3.crossVectors(v4, v5)).setPosition(x, y, z); };
 const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1), bump = (t, a, b, c) => t < b ? sm(seg(t, a, b)) : 1 - sm(seg(t, b, c));
 
-export function createBeastViews({ war, world, fx, audio, cam, ext }) {
+export function createBeastViews({ war, world, fx, audio, cam, ext, med }) {
   const G = (x, z, y) => world.ground(x, z, y);
   const free = (v, i, M) => { const P = v.P[i]; if (!P.free) P.free = M4(); P.free.copy(M); P.m.copy(M); };
   // ------------------------------------------------------------------ what the model says about itself, once per kind
@@ -28,13 +28,13 @@ export function createBeastViews({ war, world, fx, audio, cam, ext }) {
   }
   function legs(w, dt, dead) {
     const u = w.u, v = w.v, b = w.bi, D = b.legs; if (!D.length || !u.def.gait) return; const g = u.def.gait, L = w.legs || (w.legs = D.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, t: 1, on: false, fresh: true }))), S = w.scale || 1, c = Math.cos(w.y) * S, s = Math.sin(w.y) * S, px = w.g.x, py = w.g.y, pz = w.g.z, vx = u.vel.x, vz = u.vel.z, sp = u.speed; w.gt = w.gt === undefined ? u.gait : Math.abs(u.gait - w.gt) > 2 ? u.gait : damp(w.gt, u.gait, 22, dt);
-    const R0 = g.w || Math.abs(D[0].T.x), cad = sp / g.stride + Math.abs(u.yawV || 0) * R0 * .8 / g.stride, go = cad > .1 && !dead, sw = g.swing || .42, act = u.act, A = act && !dead ? act.k : '', at = act ? clamp((war.time - act.t0) / act.T, 0, 1) : 0, curl = w.curl || 0; inv.copy(v.group.matrix).invert(); let busy = 0; for (const l of L) if (l.on) busy++;
+    const R0 = g.w || Math.abs(D[0].T.x), std = u.strideNow || g.stride, cad = sp / std + Math.abs(u.yawV || 0) * R0 * .8 / std, go = cad > .1 && !dead, fast = g.slow ? clamp((sp - g.trot) / 3, 0, 1) : 1, sw = g.slow ? lerp(.42, g.swing, fast) : g.swing || .42, act = u.act, A = act && !dead ? act.k : '', at = act ? clamp((war.time - act.t0) / act.T, 0, 1) : 0, curl = w.curl || 0; inv.copy(v.group.matrix).invert(); let busy = 0; for (const l of L) if (l.on) busy++;
     for (let i = 0; i < D.length; i++) {
       const d = D[i], l = L[i], tx0 = d.T.x, tz0 = d.T.z, hx = tx0 * c + tz0 * s, hz = tz0 * c - tx0 * s, half = go ? (1 - sw) * .5 / Math.max(cad, .25) : 0, wv = (u.yawV || 0) * half, tx = px + hx + vx * half + hz * wv, tz = pz + hz + vz * half - hx * wv, H = v6.copy(d.H).applyMatrix4(v.P[d.par].m);
       if (l.fresh || Math.hypot(l.x - px, l.z - pz) > R0 * 5 + 12) { l.fresh = false; l.on = false; l.x = l.fx = px + hx; l.z = l.fz = pz + hz; l.y = l.fy = G(l.x, l.z, py + g.step); }
       if (dead) { const k = w.fold || 0; l.dx = l.dx ?? l.x; } else if (u.air) { const k = u.air.t / u.air.T, q = k < .5 ? 1 : 1 - (k - .5) * .6; l.x = damp(l.x, px + hx * .75 * q - vx * .05, 14, dt); l.z = damp(l.z, pz + hz * .75 * q - vz * .05, 14, dt); l.y = damp(l.y, py + (d.front && tz0 < 0 ? .1 : .5) * S, 14, dt); l.on = false; l.t = 1; l.fx = l.x; l.fy = l.y; l.fz = l.z; }
       else {
-        const ph = ((w.gt + d.ph) % 1 + 1) % 1, err = Math.hypot(tx - l.x, tz - l.z);
+        const ph = ((w.gt + (g.slow ? lerp(g.slow[i], d.ph, fast) : d.ph)) % 1 + 1) % 1, err = Math.hypot(tx - l.x, tz - l.z);
         if (go) { if (ph < sw && !l.on && l.ph !== undefined && l.ph >= sw) { l.on = true; l.fx = l.x; l.fy = l.y; l.fz = l.z; } if (l.on) l.t = ph < sw ? ph / sw : 1; if (!l.on && err > g.stride * .95 + R0 * .3) { l.on = true; l.fx = l.x; l.fy = l.y; l.fz = l.z; l.t = ph < sw ? ph / sw : .4; } }
         else { if (!l.on && err > R0 * .14 + .03 && busy < Math.max(1, D.length / 3)) { l.on = true; busy++; l.t = 0; l.fx = l.x; l.fy = l.y; l.fz = l.z; } if (l.on) l.t = Math.min(1, l.t + dt / (g.shift || .34)); }
         l.ph = ph; if (l.on) { const k = sm(l.t), gy = G(tx, tz, py + g.step), li = Math.sin(l.t * Math.PI); l.x = lerp(l.fx, tx, k); l.z = lerp(l.fz, tz, k); l.y = lerp(l.fy, gy, k) + li * (g.lift + sp * .02) + Math.max(0, gy - l.fy) * li * .5; if (l.t >= 1) { l.on = false; l.y = gy; if (w.near && g.big) step(w, l, g); } } else if ((w.n5 = (w.n5 || 0) + 1) % 7 === 0) l.y = damp(l.y, G(l.x, l.z, l.y + g.step * .5 + .3), 30, dt); if (l.y < py - g.step * 1.6) l.y = py - g.step;
@@ -111,7 +111,7 @@ export function createBeastViews({ war, world, fx, audio, cam, ext }) {
     b.ports.forEach((i, n) => { const q = u.birth && t - u.birth.t < 1.2 && u.birth.n === n ? bump((t - u.birth.t) / 1.2, 0, .5, 1) : 0; P[i].yaw = Math.sin(t * 1.4 + n * 2) * .12; P[i].roll = Math.sin(t * 1.1 + n) * .08; P[i].sw = 1 + q * .5; }); b.hooks.forEach((i, n) => { P[i].yaw = Math.sin(t * 2.3 + n * 1.9) * .3; P[i].pitch = Math.sin(t * 1.7 + n * 2.7) * .25; });
     // wings
     if (b.wings.length) { const f = dead ? 0 : 1; w.fl = (w.fl || id) + dt * (46 + (u.vel.y || 0) * 2); b.wings.forEach((i, n) => { const side = n < b.wings.length / 2 ? 1 : -1, q = Math.sin(w.fl + (n % 2) * .7) * .85 * f; P[i].roll = side * (q + .25 - (dead ? .9 : 0)); P[i].yaw = side * Math.cos(w.fl) * .15 * f; }); }
-    if (D.alien) ext?.pose(w, dt, dead, P, b);
+    if (D.alien) ext?.pose(w, dt, dead, P, b); else if (D.med) med?.pose(w, dt, dead, P, b);
     b.dangle.forEach((C, n) => C.forEach((i, j) => { const q = D.kind === 'air' ? clamp((u.vel.x * Math.sin(w.y) + u.vel.z * Math.cos(w.y)) * .03, -.2, .6) : 0; P[i].pitch = damp(P[i].pitch, q * (j ? .7 : 1) + Math.sin(t * 2 + n * 1.7 - j) * .07 + (A === 'pounce' ? -go * .8 : 0), 5, dt); }));
   }
   function arms(w, dt, dead) {
@@ -151,7 +151,7 @@ export function createBeastViews({ war, world, fx, audio, cam, ext }) {
     after(w) { if (w.bi) { w.v.sync(); swell(w); } },
     frame(w, dt, D) {
       const u = w.u, d = u.def; if (D < 420 && d.voice && war.time > (w.vo || 0)) { w.vo = war.time + 4 + Math.random() * 9; if (w.vo1) audio.play(d.voice, u.pos, { vol: .7, pitch: (d.vp || 1) * (.92 + Math.random() * .16) }); w.vo1 = 1; }
-      if (u.under !== undefined) mound(w, dt, D); if (d.alien) ext?.frame(w, dt, D);
+      if (u.under !== undefined) mound(w, dt, D); if (d.alien) ext?.frame(w, dt, D); else if (d.med) med?.frame(w, dt, D);
       if (d.drip && D < 120 && Math.random() < dt * 3 && w.bi?.mouth && w.bi.head >= 0) { v1.copy(w.bi.mouth).applyMatrix4(w.v.P[w.bi.head].m).applyMatrix4(w.v.group.matrix); fx.drip?.({ x: v1.x, y: v1.y, z: v1.z }); }
       if (u.act && u.act !== w.lastA) { w.lastA = u.act; if (u.act.k === 'bite' && w.bi?.chain.length) w.gulp = undefined; }
     },

@@ -8,12 +8,13 @@ import { clamp } from './rigmath.js';
 import { MAP } from './maps.js';
 import * as MON from './data-monsters.js';
 import * as ALN from './data-aliens.js';
+import * as MED from './data-medieval.js';
 
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
 export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 900, blackhawk: 780, chinook: 960, f22: 800, su35: 950, a10: 1300, reaper: 900, fpv: 150, lancer: 240, aegis: 230, phantom: 230, hound: 290, glider: 920, strider: 1220, sentinel: 980, juggernaut: 900, manta: 740, halo: 2600, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
-Object.assign(COST, MON.COST, ALN.COST);
-const KINDS = { monsters: { sets: MON.SETS, boss: MON.BOSS }, aliens: { sets: ALN.SETS, boss: ALN.BOSS } };
-export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['monsters', 'Monsters'], ['aliens', 'Aliens'], ['all', 'Everything']];
+Object.assign(COST, MON.COST, ALN.COST, MED.COST);
+const KINDS = { monsters: { sets: MON.SETS, boss: MON.BOSS }, aliens: { sets: ALN.SETS, boss: ALN.BOSS }, medieval: { sets: MED.SETS, boss: MED.BOSS } };
+export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['monsters', 'Monsters'], ['aliens', 'Aliens'], ['medieval', 'Medieval'], ['all', 'Everything']];
 const CARGO = {}; // what a transport is worth without the soldiers inside: they are paid for when they fall themselves
 export const START = 2500, BASE = 14, FLAG = 8, CAP = 120;
 /** upgrades: price of the first level, how much dearer every next one is, what it does (n = level it will have) */
