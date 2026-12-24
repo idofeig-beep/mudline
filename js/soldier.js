@@ -80,11 +80,12 @@ export class Rig {
 
 // ---- recorded gait
 export class Gait {
-  constructor(j) { this.c = {}; for (const k in j) { const f = new Float32Array(j[k].frames.length * 29); j[k].frames.forEach((r, i) => f.set(r, i * 29)); this.c[k] = { ...j[k], f, n: j[k].frames.length }; } }
+  constructor(j) { this.c = {}; for (const k in j) { const f = new Float32Array(j[k].frames.length * 29); j[k].frames.forEach((r, i) => f.set(r, i * 29)); const n = j[k].frames.length; for (const o of [3, 7, 11, 18, 25]) for (let i = 1; i < n; i++) { const p = (i - 1) * 29 + o, q = i * 29 + o; if (f[p] * f[q] + f[p + 1] * f[q + 1] + f[p + 2] * f[q + 2] + f[p + 3] * f[q + 3] < 0) for (let m = 0; m < 4; m++) f[q + m] = -f[q + m]; } /* two neighbouring pictures must spell a turn the same way, or the foot spins round once in every step */ this.c[k] = { ...j[k], f, n }; } }
   // o: Float32Array(29): hips p,q | chest q | head q | L ankle p,q | R ankle p,q
   sample(name, ph, o) {
     const c = this.c[name], x = (ph - Math.floor(ph)) * c.n, i = Math.floor(x) % c.n, j = (i + 1) % c.n, t = x - Math.floor(x), f = c.f, a = i * 29, b = j * 29;
     for (let k = 0; k < 29; k++) o[k] = f[a + k] * (1 - t) + f[b + k] * t;
+    if (!j) for (const k of [3, 7, 11, 18, 25]) if (f[a + k] * f[b + k] + f[a + k + 1] * f[b + k + 1] + f[a + k + 2] * f[b + k + 2] + f[a + k + 3] * f[b + k + 3] < 0) for (let m = k; m < k + 4; m++) o[m] = f[a + m] * (1 - t) - f[b + m] * t;
     return o;
   }
 }
@@ -145,7 +146,7 @@ export class SoldierAnim {
     this.rig = rig; this.gait = gait; this.seed = seed; this.scale = 1;
     const n = rig.n; this.q = new Float32Array(n * 4); this.p = new Float32Array(n * 3); // delta rotation + position per bone, model space
     this.cur = new Float32Array(P.N); this.off = new Float32Array(P.N); this.offT = 1; this.offD = .25; this.first = true; this.key = '';
-    this.phase = seed % 1; this.lock = [null, null]; this.lockW = [0, 0]; this.lx = [0, 0]; this.lz = [0, 0];
+    this.phase = seed % 1; this.lock = [null, null]; this.lockW = [0, 0]; this.lx = [0, 0]; this.lz = [0, 0]; this.rx = [0, 0]; this.rz = [0, 0];
     this.recoil = 0; this.recV = 0; this.flinch = new Float32Array(4); this.flV = new Float32Array(4); this.breath = seed; this.headYaw = 0; this.headPitch = 0; this.slopeX = 0; this.slopeZ = 0; this.speedS = 0; this.dirS = 0;
     this.wPos = new Float32Array(3); this.wQ = new Float32Array(4); this.wQ[3] = 1; this.rag = null; this.fx = new Float32Array(6);
     // input, written by the simulation
@@ -172,7 +173,7 @@ export class SoldierAnim {
     const i = this.in, R = this.rig, T_ = TP, key = this.baseKey(), S = POSES[key];
     this.breath += dt * (1 + i.tired * 1.4);
     const sp = Math.hypot(i.vx, i.vz); this.speedS = damp(this.speedS, sp, 10, dt);
-    if (sp > .1) { const d = wrap(Math.atan2(i.vx, i.vz) - yaw); this.dirS = wrap(this.dirS + wrap(d - this.dirS) * (1 - Math.exp(-9 * dt))); }
+    if (sp > .1) { const d = wrap(Math.atan2(i.vx, i.vz) - yaw); this.dirS = wrap(this.dirS + wrap(d - this.dirS) * (1 - Math.exp(-(3 + 6 * smooth(.4, 1.6, sp)) * dt))); }
     T_.set(S);
     const loco = !i.seat && !i.wounded && i.stance !== 'prone' ? smooth(.12, .7, this.speedS) : 0;
     const crouch = i.stance === 'crouch' ? 1 : 0;
@@ -193,7 +194,8 @@ export class SoldierAnim {
     // slope: lying bodies follow the ground, standing ones place each foot
     this.ground(T_, dt, x, y, z, yaw, groundAt, loco);
     // inertial blending between states
-    if (key !== this.key || i.action !== this.act) {
+    if (!this.first) { const c = this.cur; for (const k of QUATS) if (c[k] * T_[k] + c[k + 1] * T_[k + 1] + c[k + 2] * T_[k + 2] + c[k + 3] * T_[k + 3] < 0) for (let m = 0; m < 4; m++) T_[k + m] = -T_[k + m]; } // one turn has two spellings: always the one next to what is shown now
+    if (key !== this.key || i.action !== this.act || this.turned) { this.turned = false;
       if (!this.first) { const c = this.cur, o = this.off; for (let k = 0; k < P.N; k++) o[k] = c[k] - T_[k]; for (const k of QUATS) if (c[k] * T_[k] + c[k + 1] * T_[k + 1] + c[k + 2] * T_[k + 2] + c[k + 3] * T_[k + 3] < 0) for (let m = 0; m < 4; m++) o[k + m] = -c[k + m] - T_[k + m]; this.offT = 0; const big = Math.abs(o[P.pel + 1]) + Math.abs(o[P.pel + 2]); this.offD = clamp(.24 + big * .75, .24, 1.0) * (i.action && ACTIONS[i.action].fast ? .6 : 1); }
       this.key = key; this.act = i.action;
     }
@@ -212,11 +214,11 @@ export class SoldierAnim {
   locomotion(T_, dt, w, crouch) {
     const G = this.gait, sp = this.speedS, runW = crouch ? smooth(2.4, 3.4, sp) * .5 : smooth(1.9, 3.0, sp), wk = G.c.walk, rn = G.c.run;
     const v0 = lerp(wk.speed, rn.speed, runW), f0 = 1 / lerp(wk.dur, rn.dur, runW), r = sp / v0, fr = Math.pow(Math.max(r, .05), .58), str = clamp(r / fr, .25, 1.4);
-    let dir = this.dirS, rev = 1; if (Math.abs(dir) > 1.75) { dir = wrap(dir + Math.PI); rev = -1; } // walking backwards plays the cycle backwards
+    let dir = this.dirS, rev = 1; const back = Math.abs(dir) > (this.back ? 1.4 : 1.85); if (back !== !!this.back) { this.back = back; this.phase += .5; this.turned = true; } /* the other foot is where this one would be, so nothing jumps */ if (back) { dir = wrap(dir + Math.PI); rev = -1; } // walking backwards plays the cycle backwards
     this.phase += dt * f0 * fr * rev; this.cad = f0 * fr;
     const a = G.sample('walk', this.phase, g29), b = G.sample('run', this.phase + (this.runShift ?? .5), h29); // cycles aligned on the left footfall
-    for (let k = 0; k < 29; k++) a[k] = a[k] * (1 - runW) + b[k] * runW; for (const k of [3, 7, 11, 18, 25]) qnorm(a, k);
-    const py = T_[P.pel + 1], bob = a[1] - lerp(.925, .872, runW), sd = Math.sin(dir), cd = Math.cos(dir), hy = lerp(py, py - .03 * runW, w), leg = crouch ? .85 : 1;
+    for (const k of [3, 7, 11, 18, 25]) if (a[k] * b[k] + a[k + 1] * b[k + 1] + a[k + 2] * b[k + 2] + a[k + 3] * b[k + 3] < 0) for (let m = 0; m < 4; m++) b[k + m] = -b[k + m]; /* the same turn written the other way round: mixing them as they are would flip a foot over */ for (let k = 0; k < 29; k++) a[k] = a[k] * (1 - runW) + b[k] * runW; for (const k of [3, 7, 11, 18, 25]) qnorm(a, k);
+    const py = T_[P.pel + 1], bob = a[1] - lerp(.925, .872, runW), sd = Math.sin(dir), cd = Math.cos(dir), hy = lerp(py, py - .03 * runW + runW * clamp(1 - r, 0, .5) * .13, w), leg = crouch ? .85 : 1;
     T_[P.pel] = lerp(T_[P.pel], a[0] * .8, w); T_[P.pel + 1] = hy + bob * w * leg + (crouch ? .12 * w : 0); T_[P.pel + 2] = lerp(T_[P.pel + 2], crouch ? -.04 : 0, w);
     // pelvis turns toward the direction of travel, chest keeps facing
     qypr(q0, 0, dir * .62, 0); qmul(q1, 0, q0, 0, a, 3); if (crouch) { qypr(q2, 0, 0, .25); qmul(q1, 0, q1, 0, q2, 0); } qnlerp(T_, P.pelQ, T_, P.pelQ, q1, 0, w);
@@ -230,7 +232,7 @@ export class SoldierAnim {
       const px = lx * cd * 1 + lz * sd + (Math.abs(sd) > .3 ? lx * 0 : 0), pz = lz * cd - lx * sd * .35;
       T_[o] = lerp(T_[o], px, w); T_[o + 1] = lerp(T_[o + 1], ly, w); T_[o + 2] = lerp(T_[o + 2], pz + (crouch ? -.03 : 0), w);
       qypr(q0, 0, dir * .8 + side * .1, 0); qmul(q1, 0, q0, 0, a, g + 3); qnlerp(T_, oq, T_, oq, q1, 0, w);
-      const kx = sd + side * (crouch ? .38 : .12), kz = cd; T_[ok] = lerp(T_[ok], kx, w); T_[ok + 1] = lerp(T_[ok + 1], crouch ? .2 : .1, w); T_[ok + 2] = lerp(T_[ok + 2], kz, w);
+      const kx = Math.sin(dir * .7) + side * (crouch ? .38 : .12), kz = Math.cos(dir * .7); T_[ok] = lerp(T_[ok], kx, w); T_[ok + 1] = lerp(T_[ok + 1], crouch ? .2 : .1, w); T_[ok + 2] = lerp(T_[ok + 2], kz, w);
       this.stance = this.stance || [0, 0]; this.stance[s] = a[g + 1] < .135 + .02 * runW ? 1 : 0;
     }
   }
@@ -276,12 +278,13 @@ export class SoldierAnim {
       // plant: keep the foot where it touched down while it carries weight
       const st = loco > .3 ? this.stance[e] : 1, wx = x + (T_[o] * c + T_[o + 2] * s) * sc, wz = z + (T_[o + 2] * c - T_[o] * s) * sc;
       if (st) {
-        if (!this.lock[e]) { this.lock[e] = 1; this.lx[e] = wx; this.lz[e] = wz; }
+        if (!this.lock[e]) { this.lock[e] = 1; this.lx[e] = wx + this.rx[e]; this.lz[e] = wz + this.rz[e]; }
         const ex = this.lx[e] - wx, ez = this.lz[e] - wz, d = Math.hypot(ex, ez), lim = loco > .3 ? .22 : .16;
         if (d > lim) { if (loco > .3) { const m = lim / d; this.lx[e] = wx + ex * m; this.lz[e] = wz + ez * m; } else if (!this.stepT || this.stepT[e] <= 0) { this.stepT = this.stepT || [0, 0]; if (!(this.stepT[1 - e] > 0)) { this.stepT[e] = .26; this.sx = this.sx || [0, 0]; this.sz = this.sz || [0, 0]; this.sx[e] = this.lx[e]; this.sz[e] = this.lz[e]; } } }
         let lift = 0; if (this.stepT && this.stepT[e] > 0) { this.stepT[e] -= dt; const u = 1 - clamp(this.stepT[e] / .26, 0, 1), k2 = smooth(0, 1, u); this.lx[e] = lerp(this.sx[e], wx, k2); this.lz[e] = lerp(this.sz[e], wz, k2); lift = Math.sin(u * Math.PI) * .07; }
-        const ux = (this.lx[e] - x) / sc, uz = (this.lz[e] - z) / sc; T_[o] = ux * c - uz * s; T_[o + 2] = uz * c + ux * s; h = at(T_[o], T_[o + 2]); T_[o + 1] += lift;
-      } else this.lock[e] = null;
+        const ux = (this.lx[e] - x) / sc, uz = (this.lz[e] - z) / sc; T_[o] = ux * c - uz * s; T_[o + 2] = uz * c + ux * s; h = at(T_[o], T_[o + 2]); T_[o + 1] += lift; this.rx[e] = this.lx[e] - wx; this.rz[e] = this.lz[e] - wz;
+      } else { // let go: the foot swings on from where it stood instead of snapping into the step
+        this.lock[e] = null; if (this.stepT) this.stepT[e] = 0; const q = Math.hypot(this.rx[e], this.rz[e]) > .7 ? 0 : Math.exp(-11 * dt), X = this.rx[e] *= q, Z = this.rz[e] *= q; T_[o] += (X * c - Z * s) / sc; T_[o + 2] += (Z * c + X * s) / sc; }
       this.lockW[e] = damp(this.lockW[e], h, 22, dt); T_[o + 1] += this.lockW[e]; low = Math.min(low, this.lockW[e]);
       // tilt the sole with the ground
       const fw = at(T_[o], T_[o + 2] + .15), bk = at(T_[o], T_[o + 2] - .1); const pt = clamp(Math.atan2(fw - bk, .25), -.5, .5) * (st ? 1 : .3); f[e] = damp(f[e], pt, 14, dt); qypr(q0, 0, 0, -f[e]); qmul(T_, oq, q0, 0, T_, oq);

@@ -11,7 +11,7 @@ export function createControl(o) {
   const { R, world, war, cam, audio, $, B, T, say } = o, cv = $('view'), box = $('ctl'), xh = $('xh'), hurt = $('hurt'), keys = new Set(), A = war.arsenal, C = R.camera; let u = null, P = null, yaw = 0, pitch = 0, z = 0, far = 1, eye = 1.6, kick = 0, dead = 0, btn = {}, shown = -9, art = null, artH = 95, lockWait = 0, scope = false, mine = 0, tHud = 0, spd = 0, last = 0, lostAt = 0;
   const at = { x: 0, y: 0, z: 0 }, dir = { x: 0, y: 0, z: 1 }, pos = { x: 0, y: 0, z: 0 }, man = () => u.def.kind === 'man', arc = () => u.w[P.w]?.def.type === 'arc', bigMan = () => u.def.role === 'kamikaze', beast = () => !!u.def.flesh;
   const look = () => { const c = Math.cos(pitch); dir.x = Math.sin(yaw) * c; dir.y = Math.sin(pitch); dir.z = Math.cos(yaw) * c; };
-  const can = x => !x || !x.alive ? '' : x.def.id === 'hq' || x.guest ? 'This one cannot be controlled' : war.game && x.team !== war.game.team ? 'You can only control your own units' : x.inside || x.down || x.fall > 0 ? 'This soldier is wounded' : 'ok';
+  const can = x => !x || !x.alive ? '' : x.def.id === 'hq' || x.guest ? 'This one cannot be controlled' : war.game && !war.game.watch && (x.team !== war.game.team || x.own) ? 'You can only control your own units' : x.inside || x.down || x.fall > 0 ? 'This soldier is wounded' : 'ok';
   /** nearest own unit to a place; used by V without a selection and by Tab */
   function near(p, skip, max = 400) { let b = null, bd = max; for (const x of war.units) { if (x === skip || can(x) !== 'ok' || !war.game && skip && x.team !== skip.team) continue; const d = Math.hypot(x.pos.x - p.x, x.pos.z - p.z) + (x.def.jet ? 200 : 0); if (d < bd) { bd = d; b = x; } } return b; }
   function take(x) {

@@ -218,7 +218,7 @@ export class Man extends Unit {
   // turn weapon and body toward what matters
   point(dt) {
     const a = this.aim, up = this.up > .5 && !!a; this.upS = damp(this.upS || 0, up ? 1 : 0, 7, dt); const mv = this.speed > .35; if (up) { const dx = a.x - this.pos.x, dz = a.z - this.pos.z, dy = a.y - this.pos.y - (this.peekEye || EYE[this.stance]) + .08, L = Math.hypot(dx, dz) || 1; const y = Math.atan2(dx, dz), my = !!this.pilot, k = 1 - Math.exp(-(my ? 22 : this.def.marks ? 5 : 8) * dt), mx = (my ? 12 : 5) * dt; this.aimYaw = wrap(this.aimYaw + clamp(wrap(y - this.aimYaw) * k, -mx, mx)); this.aimPitch += clamp((-Math.atan2(dy, L) - this.aimPitch) * k, -mx * .8, mx * .8); this.lookYaw = this.aimYaw; }
-    let f = up ? this.aimYaw : mv ? this.heading : this.face; if (up && mv && Math.abs(wrap(this.heading - this.aimYaw)) > 2.2 && this.speed > 3) f = this.heading; // cannot sprint backwards
+    const now = this.war.time; if (mv) this.mvT = now; let f = up ? this.aimYaw : mv ? this.heading : now - (this.mvT ?? -9) < .4 ? this.yaw : this.face; /* a short stop on the way is no reason to turn round and back */ this.fwd = up && mv && Math.abs(wrap(this.heading - this.aimYaw)) > (this.fwd ? 1.7 : 2.2) && this.speed > (this.fwd ? 2.3 : 3); if (this.fwd) f = this.heading; // cannot sprint backwards
     const e = wrap(f - this.yaw), dead = !mv && this.mode !== 'cover' ? .25 : .03; if (Math.abs(e) > dead || this.turning) { this.turning = Math.abs(e) > .04; const q = this.pilot ? 2 : 1; this.yaw = wrap(this.yaw + clamp(e * 7 * q * dt, -5.2 * q * dt, 5.2 * q * dt)); } if (!up) { this.aimYaw = this.yaw; this.aimPitch = damp(this.aimPitch, 0, 5, dt); if (mv) this.lookYaw = this.yaw; }
   }
   // ---------------------------------------------------------------- legs
