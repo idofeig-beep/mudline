@@ -96,23 +96,24 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   }
   /* ---- mouse look: Ctrl lets go of whatever is chosen and ties the mouse to the camera, Ctrl again gives the mouse back. A click then means the middle of the picture ---- */
   const X = e => cam.mouse ? innerWidth / 2 : e.clientX, Y = e => cam.mouse ? innerHeight / 2 : e.clientY, held = () => document.pointerLockElement === cv;
-  let again = 0; function hold(retry) { if (held() || !cam.mouse || ctl?.unit) return; clearTimeout(again); try { cv.requestPointerLock?.()?.catch?.(() => { if (retry) again = setTimeout(hold, 1400); }); } catch { } } // right after Esc the browser refuses for a second; until then the view turns with the free mouse
+  let again = 0; function hold(retry) { if (held() || !cam.mouse || ctl?.unit) return; clearTimeout(again); try { cv.requestPointerLock?.()?.catch?.(() => { if (retry) again = setTimeout(hold, 1400); }); } catch { } } // Chrome does not count Ctrl as a key that may take the mouse, and refuses for a second after Esc: then the next key or click takes it, and until that the free mouse turns the view, also when it pushes against the edge of the screen
+  let ex = 0, ey = 0; const edge = dt => { if (cam.mouse && !held() && mouse.in && !cam.rig && (ex || ey)) cam.turnBy(ex * 750 * dt, ey * 500 * dt); };
   function mouseLook(on) {
     if (on === cam.mouse || on && (!started || B.contains('menu') || ctl?.unit)) return; clearTimeout(again);
-    if (on) { if (pick) choose(pick); select(null); bubble(null); cam.steer(true); mouse.x = innerWidth / 2; mouse.y = innerHeight / 2; mouse.in = true; cv.focus({ preventScroll: true }); hold(true); say('The mouse turns the camera. Press Ctrl again to stop'); }
+    if (on) { if (pick) choose(pick); select(null); bubble(null); cam.steer(true); mouse.x = innerWidth / 2; mouse.y = innerHeight / 2; mouse.in = true; ex = ey = 0; cv.focus({ preventScroll: true }); hold(true); say('The mouse turns the camera. Press Ctrl again to stop'); }
     else { cam.steer(false); mouse.in = false; if (held() && !ctl?.unit) document.exitPointerLock?.(); }
     mouse.down = mouse.right = null; B.toggle('mlook', on); tick(2);
   }
   document.addEventListener('pointerlockchange', () => { if (!held() && cam.mouse) mouseLook(false); });
   let tap = false, ctrl = false, lastK = ''; // a tap of Ctrl alone counts, not Ctrl+Z, Ctrl and the wheel, or the AltGr key
   addEventListener('keydown', e => {
-    const c = e.key === 'Control'; if (c) { if (!e.repeat) { ctrl = true; lastK = ''; tap = !e.altKey && !B.contains('menu') && !ctl?.unit && started; } return; } tap = false; lastK = e.code;
+    const c = e.key === 'Control'; if (c) { if (!e.repeat) { ctrl = true; lastK = ''; tap = !e.altKey && !B.contains('menu') && !ctl?.unit && started; } return; } tap = false; lastK = e.code; if (cam.mouse && !e.repeat && e.key !== 'Escape') hold();
     if (e.ctrlKey && started && !B.contains('menu') && /^Key[SDAEF]$/.test(e.code)) e.preventDefault(); // flying off while Ctrl is still down must not open the browser's own windows
   }, true);
   addEventListener('keyup', e => { if (e.key !== 'Control') return; ctrl = false; if (tap) mouseLook(!cam.mouse); tap = false; }, true);
   for (const n of ['pointerdown', 'wheel']) addEventListener(n, () => { tap = false; }, { capture: true, passive: true }); addEventListener('blur', () => { tap = ctrl = false; });
   addEventListener('beforeunload', e => { if (ctrl && !lastK && started && !B.contains('menu')) { ctrl = false; e.preventDefault(); e.returnValue = ''; } }); // Ctrl+W closes the page: ask first in the middle of a battle
-  cv.addEventListener('pointermove', e => { mouse.x = X(e); mouse.y = Y(e); mouse.in = true;
+  cv.addEventListener('pointermove', e => { ex = e.clientX < 4 ? -1 : e.clientX > innerWidth - 5 ? 1 : 0; ey = e.clientY < 4 ? -1 : e.clientY > innerHeight - 5 ? 1 : 0; mouse.x = X(e); mouse.y = Y(e); mouse.in = true;
     const d = mouse.down; if (d?.at && Math.hypot(X(e) - d.x, Y(e) - d.y) > 14) { const h = ptr(); if (h && Math.hypot(h.x - d.at.x, h.z - d.at.z) > 1) { yaw = Math.atan2(h.x - d.at.x, h.z - d.at.z); d.turned = true; } } });
   cv.addEventListener('pointerleave', () => { mouse.in = false; });
   cv.addEventListener('pointerdown', e => { cv.focus({ preventScroll: true }); audio.unlock(); if (cam.mouse) hold(); mouse.x = X(e); mouse.y = Y(e); if (e.button === 0) mouse.down = { x: X(e), y: Y(e), at: pick ? ptr() : null }; if (e.button === 2) mouse.right = { x: X(e), y: Y(e) }; });
@@ -286,7 +287,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   return { arrive, cycle, optMarks, applyOwn, reset, menu, choose, setTeam, put, setCine, setLook, begin, save, load, get log() { return log; }, select,
     frame(real) { if (!fpsOn) return; fN++; fT += real; fW = Math.max(fW, real); if (fT > .5) { $('fps').textContent = `${Math.round(fN / fT)} fps, slowest frame ${Math.round(fW * 1000)} ms`; fN = fT = fW = 0; } },
     get ctl() { return ctl; }, get play() { return play; }, fresh, orderTo, orderAll,
-    update(dt) { flush(1); ghostUpdate(); play.update(dt); if ((acc += dt) > .25) { acc = 0; readouts(); }
+    update(dt) { edge(dt); flush(1); ghostUpdate(); play.update(dt); if ((acc += dt) > .25) { acc = 0; readouts(); }
       if (!sel && !pick && !cine && !ctl.unit && !cam.mouse && !B.contains('menu') && (hv += dt) > .12) { hv = 0; let h = null; if (mouse.in && !cam.dragging && !mouse.down) { v2.set(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2); ray.setFromCamera(v2, R.camera); h = O.at(mouse.x, mouse.y)?.u || war.pick(ray); } if (h !== hov) { hov = h || null; showTag(); if (h) tick(); } } else if (pick && hov) { hov = null; showTag(); }
       tagMove(); O.draw(dt); } };
 }
