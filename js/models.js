@@ -127,6 +127,15 @@ vec3 gTri; vec3 gDet; float gBand;
 float ss(float a,float b,float x){ x=clamp((x-a)/(b-a),0.,1.); return x*x*(3.-2.*x); }
 // one lookup from the main side; far away nobody sees the difference
 vec4 uniTex(sampler2D s, vec3 p, float px){ vec2 q=gTri.x>.5?p.zy:gTri.y>.5?p.xz:p.xy; return textureLod(s,q,log2(max(px*512.,1.))); }
+float gAcid=0.;
+#define HITA(i) uHit[i]
+#define HITD(i) uHitD[i]
+// ---- acid: how much of a plate is gone at a point. Marks with d.w > 3.5 are acid, the rest above 4 says how fresh it is
+float eh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float en(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(eh(i),eh(i+vec3(1,0,0)),f.x),mix(eh(i+vec3(0,1,0)),eh(i+vec3(1,1,0)),f.x),f.y),mix(mix(eh(i+vec3(0,0,1)),eh(i+vec3(1,0,1)),f.x),mix(eh(i+vec3(0,1,1)),eh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float ef(vec3 p){ return en(p)*.5+en(p*2.07+3.)*.27+en(p*4.3+7.)*.15+en(p*9.1+1.)*.08; }
+/* x: >0 inside a spot, y: what runs down below it, z: how fresh */
+vec3 eaten(vec3 p){ float m=-2.,run=0.,fr=0.; vec3 w=vec3(en(p*3.1)-.5,en(p*3.1+9.)-.5,en(p*3.1+21.)-.5); for(int i=0;i<MAX_HIT;i++){ if(i>=uHitN)break; vec4 h=HITA(i); float a=HITD(i).w; if(a<3.5)continue; vec3 q=p+w*min(.34,h.w*.62)-h.xyz; float l=1.-length(q)/h.w; if(l<-3.)continue; a-=4.; if(l>-.8)fr=max(fr,a*ss(-.8,.2,l)); m=max(m,l); float dn=-q.y; if(dn>0.&&a>.01){ float sd=length(q.xz),L=h.w*(1.5+1.4*eh(floor(vec3(p.z*13.,float(i),2.)))); run=max(run,(1.-ss(h.w*.35,h.w*.95,sd))*(1.-ss(L*.55,L,dn))*ss(0.,.25,a)); } } return vec3(m,run,fr); }
 vec4 triTex(sampler2D s, vec3 p){ return texture2D(s,p.zy)*gTri.x+texture2D(s,p.xz)*gTri.y+texture2D(s,p.xy)*gTri.z; }
 `;
 const COLOR = `
@@ -186,12 +195,12 @@ const COLOR = `
   if(uPanel>1.2) base=mix(base,vec3(.040,.043,.026)*(.7+.7*gDet.b),.82*ss(1.15,-.1,vObj.y+(nz-.5)*1.3));
   #endif
   // bullet holes, dents and penetrations; on people the same list holds blood stains
-  float hole=0., soot=0., bh=0.;
+  float hole=0., soot=0., bh=0., sore=0.;
   for(int i=0;i<MAX_HIT;i++){ if(i>=uHitN||uFar>1.5)break; vec4 h=uHit[i], d=uHitD[i]; vec3 q=vObj-h.xyz;
   #ifdef SOLDIER
-    float r=length(q)/h.w; if(r>1.6)continue; float b=ss(1.02,.72,r+(nz-.5)*.75)*step(.02,vMat.a+.03); base=mix(base,mix(vec3(.050,.004,.003),base*vec3(.55,.05,.04),.35),b*.84); gWet=max(gWet,b*.6);
+    float r=length(q)/h.w; if(r>1.6)continue; if(d.w>3.5){ float fr=d.w-4., e=1.-r+(nz-.5)*.9+(gDet.b-.5)*.4, on=step(.02,vMat.a+.03); base=mix(base,base*vec3(.34,.32,.22)+vec3(.012,.012,.002),ss(-.25,.25,e)*.85*on); base=mix(base,mix(vec3(.105,.030,.018),vec3(.020,.012,.008),ss(.45,.6,gDet.b)),ss(.30,.52,e)*.92*on); float rim=ss(.10,.26,e)*ss(.55,.34,e)*fr*on; base=mix(base,vec3(.20,.235,.022),rim*.7); gAcid=max(gAcid,rim*.35); gWet=max(gWet,ss(.2,.5,e)*(.35+.65*fr)*on); continue; } float b=ss(1.02,.72,r+(nz-.5)*.75)*step(.02,vMat.a+.03); base=mix(base,mix(vec3(.050,.004,.003),base*vec3(.55,.05,.04),.35),b*.84); gWet=max(gWet,b*.6);
   #else
-    float a=dot(q,d.xyz); if(a<-.7||a>2.2)continue; vec3 pr=q-d.xyz*a; float r=length(pr)/h.w; if(r>10.)continue; float f=ss(.05,.2,-dot(N0,d.xyz)); if(f<=0.)continue; float n1=nz-.5;
+    if(d.w>3.5){ sore=1.; continue; } float a=dot(q,d.xyz); if(a<-.7||a>2.2)continue; vec3 pr=q-d.xyz*a; float r=length(pr)/h.w; if(r>10.)continue; float f=ss(.05,.2,-dot(N0,d.xyz)); if(f<=0.)continue; float n1=nz-.5;
     if(vMat.r<.2&&vMat.b<.3&&vMat.a<.12){ vec2 e=vec2(dot(pr,normalize(cross(d.xyz,vec3(0.,1.,.01)))),pr.y); float an=atan(e.y,e.x)*(9.+floor(d.w*2.))/6.2832, cr=ss(.10*r*.25+.05,.0,abs(fract(an+n1*.5)-.5)*min(r,2.)*.5)*ss(8.,2.,r); cr=max(cr,ss(1.3,.8,r)); base=mix(base,vec3(.62,.66,.68),cr*.75*f); gMud0=max(gMud0,cr*f); continue; }
     if(d.w<.5){ hole=max(hole,f*ss(.62,.45,r+n1*.2)); bh=max(bh,f*ss(1.25,1.,r+n1*.5)); soot=max(soot,f*.45*ss(3.4,.8,r+n1)); gH+=f*h.w*.35*(ss(1.5,1.,r)-ss(.95,.5,r)*1.8); }
     else if(d.w<1.5){ hole=max(hole,f*ss(.8,.55,r+n1*.35)); bh=max(bh,f*ss(1.7,1.25,r+n1*.7)); soot=max(soot,f*ss(9.5,1.,r+n1*5.)); gH+=f*h.w*.3*(ss(1.9,1.2,r)-ss(1.1,.5,r)*1.8); }
@@ -199,6 +208,20 @@ const COLOR = `
     else soot=max(soot,f*.9*ss(1.,.15,r+n1*.55));
   #endif
   }
+  #ifndef SOLDIER
+  // acid has eaten here: paint blisters, bare metal, rust, a melted lip, then a hole with the thickness of the plate and darkness behind it
+  if(sore>.5){ vec3 P=vObj, e0=eaten(P); if(e0.x>-.95||e0.y>.01){ float n=ef(P*7.+uSeed*1.7), fine=ef(P*31.), e=e0.x+(n-.5)*.95-.30, fr=e0.z;
+    vec3 ox=dFdx(vObj),oy=dFdy(vObj),vx=dFdx(-vViewPosition),vy=dFdy(-vViewPosition),on3=normalize(cross(ox,oy)),vn=normalize(cross(vx,vy)),ve=normalize(-vViewPosition); float vc=dot(ve,vn); vec3 vt=ve-vn*vc; float g1=dot(vx,vx),g2=dot(vx,vy),g3=dot(vy,vy),dd=max(g1*g3-g2*g2,1e-20),b1=dot(vt,vx),b2=dot(vt,vy); vec3 V=ox*((b1*g3-b2*g2)/dd)+oy*((b2*g1-b1*g2)/dd)+on3*vc;
+    float halo=ss(-.62,-.10,e), cut=ss(-.012,.012,e)*step(.2,vMat.r), bd=clamp(uBurn,0.,1.);
+    vec3 steelC=mix(vec3(.115,.108,.092),vec3(.235,.222,.19),fine), rustC=mix(vec3(.050,.021,.009),vec3(.125,.055,.019),fine);
+    float blis=ss(.52,.60,en(P*46.)+halo*.10); base=mix(base,base*.45+vec3(.030,.030,.010),halo*.75); gH+=blis*halo*(1.-ss(-.20,-.03,e))*.0013;
+    float bare=ss(-.34,-.16,e+(fine-.5)*.22)*(1.-cut); base=mix(base,mix(steelC,rustC,ss(.36,.62,n)),bare); bh=max(bh,bare*.55); gH-=ss(-.24,.0,e)*(.011+.0035*n)*(1.-cut); gBand*=1.-max(bare,cut); soot*=1.-bare*.7;
+    if(cut>0.){ float edge=2., th=.06; for(int k=1;k<=5;k++){ vec3 q=P+V*th*float(k)/5./max(.25,abs(vc)); float t=eaten(q).x+(ef(q*7.+uSeed*1.7)-.5)*.95-.30; if(t<0.){ edge=float(k)/5.; break; } }
+      vec3 wall=mix(steelC*1.1,rustC*1.3,ss(.35,.7,fine)), q=P+V*.42; float rib=ss(.03,.0,abs(fract(q.z*1.7)-.5)*.6)+.6*ss(.02,.0,abs(fract(q.y*2.6)-.5)*.4); vec3 in_=vec3(.006,.005,.004)+vec3(.030,.020,.012)*rib*en(q*9.);
+      base=mix(base,edge<1.5?wall*mix(1.,.35,edge):in_,cut); hole=max(hole,edge<1.5?0.:cut*.9); bh*=1.-cut; }
+    float strand=ss(.60,.74,en(vec3(P.z*15.+P.x*15.,P.y*1.15,3.))*.75+en(vec3(P.z*37.+P.x*37.,P.y*2.,8.))*.25), runs=strand*e0.y*(1.-cut)*(1.-abs(N0.y)), film=max(ss(-.17,-.05,e)*(1.-cut)*ss(.40,.62,en(P*9.+4.)),runs)*ss(0.,.35,fr);
+    base=mix(base,vec3(.20,.235,.022),film*.85); gWet=max(gWet,film); gH+=film*.0022; bh*=1.-film; soot*=1.-film; gAcid=(film*(.20+.55*ss(-.09,-.02,e))+ss(.030,.0,abs(e+.012))*.55*ss(.35,.6,n))*fr*(1.-bd); } }
+  #endif
   #ifndef SOLDIER
     soot=max(soot,uMuz.w*ss(1.,.0,length(vObj-uMuz.xyz)/1.5+(nz-.5)*.4));
     base=mix(base,mix(vec3(.085,.075,.065),vec3(.30,.295,.285),ss(.25,.75,gDet.b*.6+nz*.4)),bh); base=mix(base,vec3(.010,.009,.008),clamp(soot,0.,.94)*(1.-bh*.75)); base=mix(base,vec3(.002),hole); gBare=max(gBare,bh)*(1.-hole); gSoot=max(soot,hole);
@@ -264,7 +287,7 @@ export function patch(s) {
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMat.g*.7*metalTex*(1.-gBand)*(1.-gMud*.9); metalnessFactor=mix(metalnessFactor,.8,gBare*.8)*(1.-gSoot*.95);')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if(uFar<.5){ vec2 dn=(gDet.rg-.5)*uDetailAmp*(1.-.3*gBand)*mix(.08,1.,ss(.1,.3,vMat.r)); vec3 up=abs(normal.y)<.95?vec3(0.,1.,0.):vec3(1.,0.,0.); vec3 tt=normalize(cross(up,normal)), bt=cross(normal,tt); normal=normalize(normal+tt*dn.x*(1.-gWet*.6)+bt*dn.y*(1.-gWet*.6)); vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1)*faceDirection; vec3 gr=sign(dt)*(dFdx(gH)*r1+dFdy(gH)*r2); normal=normalize(abs(dt)*normal-clamp(gr,-abs(dt)*1.2,abs(dt)*1.2)); }`)
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=uGlow.rgb*(uGlow.a*ss(.15,.75,1.-orm.r)*(1.-gBurn)*(1.-gSoot*.9)); // light from inside living machines')
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=uGlow.rgb*(uGlow.a*ss(.15,.75,1.-orm.r)*(1.-gBurn)*(1.-gSoot*.9)); // light from inside living machines\n totalEmissiveRadiance+=vec3(.31,.38,.035)*gAcid;')
     .replace('#include <aomap_fragment>', `float vAo=vTint.a; reflectedLight.indirectDiffuse*=vAo; reflectedLight.indirectSpecular*=vAo*vAo; reflectedLight.directDiffuse*=mix(1.,vAo,.45); reflectedLight.directSpecular*=mix(1.,vAo,.6);`);
 }
 // band: {g: which surfaces take it (1 = arms / vehicle paint, .67 = helmet, .33 = torso and pack), c:[x,y,z] centre, h:[x,y,z] half size, r:[rx,ry,rz] euler, dir:[x,y,z] optional: local y axis follows this direction}

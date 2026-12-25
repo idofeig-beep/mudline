@@ -12,7 +12,7 @@ import { makeShield, shieldHit, burnRay, trace, screen } from './rays.js';
 const V = (x = 0, y = 0, z = 0) => ({ x, y, z }), once = (P, k) => { if (!P[k]) return false; P[k] = false; return true; }, G = 9.8;
 
 // ---- weapons that gather energy before they fire: the shot leaves when the unit has kept its aim for `charge` seconds
-const charged = C => class extends C {
+export const charged = C => class extends C {
   ready(w) { if (!super.ready(w)) return false; const c = w.def.charge, now = this.war.time; if (!c || w.burst > 0) return true; if (!w.chg || now - w.chgL > .45) { w.chg = now; if (w.def.csnd) this.war.audio.play(w.def.csnd, this.pos, { vol: w.def.cvol || .7, pitch: w.def.cpitch || 1 }); } w.chgL = now; return now - w.chg >= c; }
   spent(w) { super.spent(w); if (w.burst <= 0) w.chg = 0; }
   /** 0..1 for the picture */

@@ -3,6 +3,7 @@
 //   two-bone IK, so hands always hold the weapon and feet stay on the ground, whatever is being blended.
 // Sources of a pose: authored stances (POSES), a recorded walk/run cycle, timed actions (reload, throw, treat...), ragdoll.
 // Changes of state are inertialised: the difference to the new pose fades out over ~0.25 s, so nothing ever snaps.
+import { GUNS } from './data-wasteland.js';
 import * as T from 'three';
 import { clamp, lerp, smooth, wrap, damp, qset, qcopy, qmul, qinv, qnorm, qypr, qnlerp, qrot, qframe, noise1 } from './rigmath.js';
 
@@ -25,6 +26,7 @@ export const WEAPONS = {
   carb: { parts: ['carb'], fut: 1, butt: [.04, -.22], lh: [0, .03, -.03], muzzle: [0, .062, .69], mag: [0, -.05, .12] },
   lash: { parts: ['lash'], al: 1, butt: [.045, -.26], lh: [0, .0, .0], muzzle: [0, .062, .68], mag: [0, -.02, .115] },
   needle: { parts: ['needle'], al: 1, butt: [.05, -.38], lh: [0, .005, .0], muzzle: [0, .07, 1.10], mag: [0, .0, .13] },
+  ...GUNS,
   mortar: { parts: [], butt: [.0, -.225], lh: [0, 0, 0], muzzle: [0, .07, .5], mag: [0, 0, .2] },
 };
 /** set by knights.js: chooses the pose for blades, shafts, shields and bows */

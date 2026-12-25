@@ -3,6 +3,7 @@
 // rate: seconds between shots in a burst, burst: shots per burst, pause: seconds between bursts, err: aiming error in radians
 import { DEF as ALN, WEAP } from './data-aliens.js';
 import { DEF as MED, WEAP as MEDW } from './data-medieval.js';
+import { DEF as WST, WEAP as WSTW } from './data-wasteland.js';
 export const WPN = {
   rifle: { type: 'bullet', dmg: 31, pen: 1, rate: .11, burst: [2, 5], pause: [.45, 1.5], mag: 30, reload: 2.9, range: 230, best: 110, err: .0115, speed: 820, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
   ak: { type: 'bullet', dmg: 33, pen: 1.2, rate: .12, burst: [2, 4], pause: [.5, 1.6], mag: 30, reload: 2.9, range: 200, best: 90, err: .0135, speed: 740, snd: 'rifle', fx: 'rifle', cal: 5, tracer: .34, noise: 260 },
@@ -115,4 +116,4 @@ export const DEF = {
   rhib: sea({ hp: 130, arm: [1, 1, 1, 1], spd: 20, acc: 4, turn: .8, w: ['hmg'], slew: 2.5, elev: [-.3, .8], crewN: 1, value: 2.5, ship: 'boat', cargo: ['rifleman', 'gunner', 'rifleman', 'rifleman'], sig: 2, h: 1.6, size: [1.2, 3.6] }),
 };
 
-Object.assign(DEF, ALN, MED); Object.assign(WPN, WEAP, MEDW);
+Object.assign(DEF, ALN, MED, WST); Object.assign(WPN, WEAP, MEDW, WSTW);

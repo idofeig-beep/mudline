@@ -74,7 +74,7 @@ export class Man extends Unit {
   // ground enemies that matter to a rifleman, most urgent first
   threats() {
     const now = this.war.time, M = this.mind(), p = this.pos, L = M.near(p.x, p.z, 185, 16, c => c.u.def.kind !== 'air' && !c.u.submerged && !(c.u.down && !c.u.woundFire)); for (const c of L) { const v = this.sees.get(c.u); c.p = c.d * (v ? .55 : 1) * (c.u.down ? 2.2 : 1) * (c.u.target === this ? .7 : 1) * (now - c.t > 8 ? 1.5 : 1) + (c.u.def.kind === 'veh' && !this.canHurt(c.u) ? (c.d < 90 ? -15 : 40) : 0); } return L.sort((a, b) => a.p - b.p); }
-  canHurt(u) { const w = this.gun().def; return u.def.kind === 'man' || u.def.flesh && w.type !== 'arc' && w.pen * 9 > u.def.arm[1] || u.def.heli && w.type === 'bullet' || w.pen > u.def.arm[1] * .7 || (u.def.kind !== 'veh' && w.pen >= u.def.arm[1] * .5); }
+  canHurt(u) { const w = this.gun().def; return w.acid || u.def.kind === 'man' || u.def.flesh && w.type !== 'arc' && w.pen * 9 > u.def.arm[1] || u.def.heli && w.type === 'bullet' || w.pen > u.def.arm[1] * .7 || (u.def.kind !== 'veh' && w.pen >= u.def.arm[1] * .5); }
 
   // ---------------------------------------------------------------- moving with the squad
   travel() {
@@ -208,7 +208,7 @@ export class Man extends Unit {
   startReload(w) { if (w === this.gun()) this.reloadNow(); else w.reload = w.def.reload; }
 
   // ---------------------------------------------------------------- shooting
-  pickTarget() { let b = null, bs = -1e9; const now = this.war.time, w = this.gun().def, p = this.pos; for (const [e, s] of this.sees) { if (now - s.t > 1.1 || !e.alive || e.down && !e.woundFire) continue; if (w.airOnly && e.def.kind !== 'air') continue; const d = this.dist(e); if (d > w.range) continue; if (e.def.kind !== 'man' && !this.canHurt(e)) continue; if (e.def.kind === 'air' && !w.airOnly && (d > 150 || e.def.jet)) continue; const sc = -d / 60 + (e === this.target ? .7 : 0) + (e.target === this ? .8 : 0) - (e.down ? (e.woundFire ? .8 : 3) : 0) + (this.def.marks ? ({ gunner: 1.4, sniper: 2, antitank: 1.5, medic: .8, antiair: 1.6, mortar: 1.6 }[e.def.id] || 0) : 0) + s.v; if (sc > bs) { bs = sc; b = { u: e, s, d }; } } if (b?.u !== this.target) { this.aimT = 0; } this.target = b ? b.u : null; return b; }
+  pickTarget() { let b = null, bs = -1e9; const now = this.war.time, w = this.gun().def, p = this.pos; for (const [e, s] of this.sees) { if (now - s.t > 1.1 || !e.alive || e.down && !e.woundFire) continue; if (w.airOnly && e.def.kind !== 'air') continue; const d = this.dist(e); if (d > w.range) continue; if (e.def.kind !== 'man' && !this.canHurt(e)) continue; if (e.def.kind === 'air' && !w.airOnly && (d > (w.acid ? 260 : 150) || e.def.jet)) continue; const sc = -d / 60 + (e === this.target ? .7 : 0) + (e.target === this ? .8 : 0) - (e.down ? (e.woundFire ? .8 : 3) : 0) + (this.def.marks ? ({ gunner: 1.4, sniper: 2, antitank: 1.5, medic: .8, antiair: 1.6, mortar: 1.6 }[e.def.id] || 0) : 0) + s.v; if (sc > bs) { bs = sc; b = { u: e, s, d }; } } if (b?.u !== this.target) { this.aimT = 0; } this.target = b ? b.u : null; return b; }
   fight(dt) {
     const war = this.war, now = war.time, w = this.gun(); if (w.def.type !== 'bullet' && !w.def.hand || this.action || this.swims) return; const free = this.mode === 'cover' ? this.phase === 'peek' : true;
     if (now > (this.tgtT || 0)) { this.tgtT = now + .22; this.pickTarget(); } const t = this.target; let at = null, spray = 1;

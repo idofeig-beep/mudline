@@ -1,6 +1,7 @@
 // units-data.js: what the player can place. Text here is shown in the interface.
 import { CARDS as ALN } from './data-aliens.js';
 import { CARDS as MED } from './data-medieval.js';
+import { CARDS as WST } from './data-wasteland.js';
 export const TEAMS = [
   { id: 'blue', name: 'Blue', color: '#2f69b8' },
   { id: 'red', name: 'Red', color: '#b3281f' },
@@ -60,7 +61,7 @@ export const UNITS = [
   { id: 'gunboat', name: 'Gunboat', cat: 'naval', domain: 'boat', radius: 9, blurb: 'Quick boat with a 76 mm gun and depth charges for hunting submarines.', good: ['Submarine', 'Boats', 'Shore'], bad: ['Destroyer', 'Attack helicopters'] },
   { id: 'rhib', name: 'Assault Boat', cat: 'naval', domain: 'boat', radius: 3.4, blurb: 'Rubber speedboat that rushes four soldiers onto an enemy beach.', good: ['Landings', 'Speed'], bad: ['Any heavy gun'] },
 ];
-UNITS.push(...ALN, ...MED);
+UNITS.push(...ALN, ...WST, ...MED);
 /** the card sections that are not part of a present-day army */
-export const GROUPS = ['future', 'aliens', 'medieval'];
+export const GROUPS = ['future', 'aliens', 'wasteland', 'medieval'];
 export const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
