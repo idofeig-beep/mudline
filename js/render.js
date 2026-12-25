@@ -1,5 +1,6 @@
 // Frame pipeline: sun shadows -> water mirror -> opaque scene (MSAA) -> AO -> water + particles -> sun shafts -> motion blur / depth of field -> bloom -> film look + AA -> edge-aware upscale + sharpen.
 // The scene is drawn with a fixed budget of pixels per quality level; the picture is then enlarged to the canvas, so window size hardly matters for speed.
+import { EXTRA } from './maps.js';
 import * as THREE from 'three';
 import { turn } from './work.js';
 import { patchChunks, U, W, ATMO_PARS, atmoUniforms } from './atmo.js';
@@ -20,7 +21,7 @@ const PRE = { low: [.64, 1, 1, 0, 0, 0], medium: [.80, 1, 1, 1, 1, 1], high: [1,
 const PIXELS = 1.7e6, CANVAS = 2.6e6; // drawn pixels at resolution 1, and the most the canvas itself may have
 const derive = o => Object.assign({ res: o.resolution, lights: 4 }, ...NAMES.slice(1).map(n => OPT[n][o[n]]));
 const preset = q => Object.fromEntries(NAMES.map((n, i) => [n, (PRE[q] || PRE.high)[i]]));
-export const CASC = [24, 104, 0, 1240]; // half size in metres of each cascade (2 is unused); the last one covers the whole map and is only redrawn when something fell down
+export const CASC = [24, 104, 0, 1240 + EXTRA * 1.35]; // half size in metres of each cascade (2 is unused); the last one covers the whole map and is only redrawn when something fell down
 
 const FSV = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const DEPTH = /* glsl */`uniform mat4 invVP; uniform vec2 nf; float linZ(float d){ return nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); } vec3 wpos(vec2 uv,float d){ vec4 p=invVP*vec4(uv*2.-1.,d*2.-1.,1.); return p.xyz/p.w; } float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }`;
@@ -51,7 +52,7 @@ export function createRender({ canvas, quality = 'high' }) {
   function fitCascade(s, hidden) { // sphere-free, texel-snapped, so shadows never crawl when the camera moves
     const h = CASC[s.i], n = s.map.width, tex = 2 * h / n; _d.set(W[0].x, W[0].y, W[0].z);
     if (s.i === 3) _v.set(0, 0, 0); else { camera.getWorldDirection(_v); const down = Math.max(0, -_v.y), H = Math.max(1, camera.position.y - Math.max(0, R.groundAt ? R.groundAt(camera.position.x, camera.position.z) : 0)); const reach = down > .05 ? Math.min(h * .72, Math.max(h * .3, H / Math.max(down, .15) * Math.sqrt(1 - down * down))) : h * .72; const l = Math.hypot(_v.x, _v.z) || 1; const gy = camera.position.y - H; _v.set(camera.position.x + _v.x / l * reach, gy, camera.position.z + _v.z / l * reach); }
-    _r.set(_d.z, 0, -_d.x).normalize(); _u.crossVectors(_d, _r); const a = Math.round(_v.dot(_r) / tex) * tex, b = Math.round(_v.dot(_u) / tex) * tex, front = s.i === 3 ? 1430 : 30 / Math.max(.2, _d.y) + h * .9, far = s.i === 3 ? 2600 : front + h * 1.6 + 40, c = _v.dot(_d);
+    _r.set(_d.z, 0, -_d.x).normalize(); _u.crossVectors(_d, _r); const a = Math.round(_v.dot(_r) / tex) * tex, b = Math.round(_v.dot(_u) / tex) * tex, front = s.i === 3 ? 1430 + EXTRA * 1.5 : 30 / Math.max(.2, _d.y) + h * .9, far = s.i === 3 ? 2600 + EXTRA * 3 : front + h * 1.6 + 40, c = _v.dot(_d);
     const cx = _r.x * a + _u.x * b + _d.x * c, cy = _r.y * a + _u.y * b + _d.y * c, cz = _r.z * a + _u.z * b + _d.z * c; s.cam.left = -h; s.cam.right = h; s.cam.top = h; s.cam.bottom = -h; s.cam.near = 0; s.cam.far = far; s.cam.updateProjectionMatrix();
     s.cam.matrixAutoUpdate = false; s.cam.matrixWorldAutoUpdate = false; s.cam.matrixWorld.makeBasis(_r, _u, _d).setPosition(cx + _d.x * front, cy + _d.y * front, cz + _d.z * front); s.cam.matrixWorldInverse.copy(s.cam.matrixWorld).invert(); _m.multiplyMatrices(s.cam.projectionMatrix, s.cam.matrixWorldInverse); s.fr.setFromProjectionMatrix(_m); const mi = s.i === 3 && (hidden ? !s.slot : s.slot) ? 2 : s.i; U.csmM.value[mi].multiplyMatrices(bias, _m); if (s.i === 3 && s.fresh) U.csmM.value[5 - mi].copy(U.csmM.value[mi]); W[5].setComponent(s.i, tex);
     s.view.matrixWorld.copy(camera.matrixWorld); s.center = { x: _v.x, z: _v.z, h };
