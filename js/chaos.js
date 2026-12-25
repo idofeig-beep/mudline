@@ -1,5 +1,6 @@
 // chaos.js: computer players for the sandbox. Each one has a colour and simply does whatever comes to its mind: a horde of knights,
 // an air raid, one huge thing, a camp in the woods, shells on somebody. No money and no plan, but never more units than the computer can take.
+import { EXTRA } from './maps.js';
 import { UNITS, UNIT } from './units-data.js';
 import { COST } from './modes.js';
 
@@ -8,7 +9,7 @@ export function createChaos(o) { // o: war, world, place(q), tell(team, text)
   const all = UNITS.map(u => u.id).filter(id => COST[id] && spec(id)), by = f => all.filter(id => f(spec(id), COST[id], UNIT[id])), foot = by((d, c, u) => d.kind === 'man' && !d.med && u.cat !== 'aliens' || u.cat === 'aliens' && c < 260), veh = by((d, c) => d.kind === 'veh' && c < 1500), air = by((d, c) => d.kind === 'air' && c < 1500), huge = by((d, c) => c >= 1300 && d.kind !== 'sea'), sea = by(d => d.kind === 'sea'), guns = by(d => d.arty || d.id === 'mortar');
   const alive = t => war.units.filter(u => u.team === t && u.alive && !u.guest && u.def.id !== 'crew'), room = () => Math.max(16, Math.min(38, Math.floor(118 / Math.max(1, bots.size)))), name = (id, n) => n > 1 ? `${n} × ${UNIT[id].name}` : UNIT[id].name;
   /** somewhere worth going to: a flag, an enemy, an own unit or just any place */
-  function spot(t, how = r()) { const E = war.units.filter(u => u.alive && u.team !== t && u.def.kind !== 'air'), M = alive(t).filter(u => u.def.kind !== 'air'); if (how < .3 && E.length) { const e = any(E), a = r() * 6.28, d = 90 + r() * 80; return { x: e.pos.x + Math.sin(a) * d, z: e.pos.z + Math.cos(a) * d }; } if (how < .5 && M.length) { const e = any(M); return { x: e.pos.x, z: e.pos.z }; } if (how < .85 && world.outposts.length) { const f = any(world.outposts), a = r() * 6.28, d = r() * 60; return { x: f.x + Math.sin(a) * d, z: f.z + Math.cos(a) * d }; } return { x: (r() - .5) * 1100, z: (r() - .5) * 1100 }; }
+  function spot(t, how = r()) { const E = war.units.filter(u => u.alive && u.team !== t && u.def.kind !== 'air'), M = alive(t).filter(u => u.def.kind !== 'air'); if (how < .3 && E.length) { const e = any(E), a = r() * 6.28, d = 90 + r() * 80; return { x: e.pos.x + Math.sin(a) * d, z: e.pos.z + Math.cos(a) * d }; } if (how < .5 && M.length) { const e = any(M); return { x: e.pos.x, z: e.pos.z }; } if (how < .85 && world.outposts.length) { const f = any(world.outposts), a = r() * 6.28, d = r() * 60; return { x: f.x + Math.sin(a) * d, z: f.z + Math.cos(a) * d }; } return { x: (r() - .5) * (1100 + EXTRA * 2), z: (r() - .5) * (1100 + EXTRA * 2) }; }
   /** puts n of a kind down around a place, as many as fit */
   function drop(t, id, n, p) {
     const d = spec(id), k = d.kind === 'sea' ? d.domain === 'boat' ? 'boat' : 'ship' : d.domain === 'foot' ? 'foot' : d.domain, land = d.kind === 'man' || d.kind === 'veh'; let done = 0; n = Math.min(n, room() - alive(t).length, 134 - war.units.length); const home = land ? N.nearest(k, p.x, p.z, 120) : d.kind === 'sea' ? N.nearest(k, p.x, p.z, 700) : p; if (!home || n < 1) return 0;

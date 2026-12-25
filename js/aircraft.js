@@ -132,9 +132,9 @@ export class Jet extends Flyer {
   }
   /** keeps it near the battlefield: 9 = all is well, else how far it has to turn to come back. How far out it may go changes with every turn: mostly just past the edge, now and then a longer way to line up */
   fence() {
-    const p = this.pos, V = this.vel, far = (x, z) => Math.max(Math.abs(x), Math.abs(z)), t = this.target, c = t?.alive && far(t.pos.x, t.pos.z) < 720 ? t.pos : ORIGIN, r = this.reach ??= 700, now = far(p.x, p.z), L = far(p.x + V.x * 1.4, p.z + V.z * 1.4);
-    if (!this.back) { if (L < r || L <= now || (this.phase === 'dive' || this.phase === 'bomb' && !this.dropped) && now < 900 || this.war.time < this.breakT && now < 950) return 9; this.outb = false; this.back = Math.sign(wrap(Math.atan2(c.x - p.x, c.z - p.z) - this.yaw)) || 1; if (this.phase === 'egress') this.phase = 'cruise'; }
-    const e = wrap(Math.atan2(c.x - p.x, c.z - p.z) - this.yaw); if (Math.abs(e) < .3 || now < r - 140 && Math.abs(e) < 1) { this.back = 0; this.reach = this.war.rnd() < .22 ? 880 : 660 + this.war.rnd() * 90; return 9; } return Math.abs(e) > 2.2 ? Math.abs(e) * this.back : e;
+    const p = this.pos, V = this.vel, far = (x, z) => Math.max(Math.abs(x), Math.abs(z)), t = this.target, c = t?.alive && far(t.pos.x, t.pos.z) < 720 + EXTRA ? t.pos : ORIGIN, r = this.reach ??= 700 + EXTRA, now = far(p.x, p.z), L = far(p.x + V.x * 1.4, p.z + V.z * 1.4);
+    if (!this.back) { if (L < r || L <= now || (this.phase === 'dive' || this.phase === 'bomb' && !this.dropped) && now < 900 + EXTRA || this.war.time < this.breakT && now < 950 + EXTRA) return 9; this.outb = false; this.back = Math.sign(wrap(Math.atan2(c.x - p.x, c.z - p.z) - this.yaw)) || 1; if (this.phase === 'egress') this.phase = 'cruise'; }
+    const e = wrap(Math.atan2(c.x - p.x, c.z - p.z) - this.yaw); if (Math.abs(e) < .3 || now < r - 140 && Math.abs(e) < 1) { this.back = 0; this.reach = this.war.rnd() < .22 ? 880 + EXTRA : 660 + EXTRA + this.war.rnd() * 90; return 9; } return Math.abs(e) > 2.2 ? Math.abs(e) * this.back : e;
   }
   to(x, y, z, v = 1) { this.wp = { x, y, z, v }; }
   think() {
@@ -163,7 +163,7 @@ export class Jet extends Flyer {
   /** a run needs a straight stretch: first out to a point far enough from the target, on the side where the battlefield has room for it, then a hard turn back in */
   lineUp(c, need, y) {
     const p = this.pos, d = Math.hypot(c.x - p.x, c.z - p.z), off = Math.abs(wrap(Math.atan2(c.x - p.x, c.z - p.z) - this.yaw)); let q = this.lp;
-    if (!this.outb && d < need * .6 && off > .3) { this.outb = true; let b = 1e9; for (let i = 0; i < 16; i++) { const a = i * .3927, x = c.x + Math.sin(a) * need, z = c.z + Math.cos(a) * need, k = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 640) * .012 + Math.abs(wrap(Math.atan2(x - p.x, z - p.z) - this.yaw)); if (k < b) { b = k; q = this.lp = { x, z }; } } }
+    if (!this.outb && d < need * .6 && off > .3) { this.outb = true; let b = 1e9; for (let i = 0; i < 16; i++) { const a = i * .3927, x = c.x + Math.sin(a) * need, z = c.z + Math.cos(a) * need, k = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 640 - EXTRA) * .012 + Math.abs(wrap(Math.atan2(x - p.x, z - p.z) - this.yaw)); if (k < b) { b = k; q = this.lp = { x, z }; } } }
     if (this.outb && (d > need * .95 || Math.hypot(q.x - p.x, q.z - p.z) < 120)) this.outb = false; this.outb ? this.to(q.x, y, q.z, 1) : this.to(c.x, y, c.z, .95);
   }
   egress(d, y) { const p = this.pos, o = s => Math.max(Math.abs(p.x + Math.sin(this.yaw + s * .35) * d), Math.abs(p.z + Math.cos(this.yaw + s * .35) * d)); if (o(1) !== o(-1)) this.turnDir = o(1) < o(-1) ? 1 : -1; /* away over the side with more room */ const a = this.yaw + this.turnDir * .35; this.phase = 'egress'; this.eg = { x: this.pos.x + Math.sin(a) * d * 1.3, z: this.pos.z + Math.cos(a) * d * 1.3, y }; this.egT = this.war.time + 8; }

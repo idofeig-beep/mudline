@@ -12,7 +12,7 @@ import { U, WASH } from './atmo.js';
 import { MAP, asset, EXTRA } from './maps.js';
 
 const FL = { den: '', tint: 'mix(vec3(.74,.86,.70),vec3(1.08,.98,.74),clamp(texture2D(nTex,w*.0031).g*.8+(r2-.5)*.5,0.,1.))', ...MAP.flora };
-const CELLS = 32, CG = 52, C0 = -832;                          // 32 m cells over the playable area
+const CELLS = 32, CG = 52 + EXTRA / 16, C0 = -832 - EXTRA;                          // 32 m cells over the playable area
 const BD = [20, 90], SD = [13, 44];                              // tree / shrub level distances (metres) at 'high'
 const WIND = WASH + /* glsl */`
 vec3 windAt(vec3 wp,float flex,float phase){ float t=TIME; float g=.55+.45*sin(t*.37+wp.x*.021+wp.z*.017)+.35*sin(t*.83+wp.x*.05); float s=wU[9].z*g; vec2 d=wU[9].xy; float a=flex*flex*(.55+.35*sin(t*1.1+phase*6.3+wp.x*.13))*s*.9+flex*.09*s*sin(t*2.7+phase*17.+wp.y*.5); float f=flex*.035*(.4+s)*sin(t*7.3+phase*41.+wp.x*2.1+wp.z*1.7); return vec3(d.x*a+f,-.25*a*flex+f*.6,d.y*a-f); }`;
