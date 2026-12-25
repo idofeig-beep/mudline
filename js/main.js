@@ -64,7 +64,7 @@ async function start() {
     R.timeScale = time.scale; const sdt = dt * time.scale;
     audio.setTimeScale(time.scale); L();
     const late = cam.late; if (!late) cam.update(dt); L('cam');
-    if (sdt > 0) war.update(sdt); if (late) cam.update(dt); cam.rig?.post(dt); L('war');
+    if (sdt > 0) war.update(sdt); else war.view?.update(0, war.alpha ?? 1); /* paused: what is put down now must still appear, and the camera may move */ if (late) cam.update(dt); cam.rig?.post(dt); L('war');
     R.dn.update(sdt); world.update(sdt, R.camera); under.step(dt); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
     ui.update(dt); L('ui');
   };

@@ -211,7 +211,7 @@ const COLOR = `
   #ifndef SOLDIER
   // acid has eaten here: paint blisters, bare metal, rust, a melted lip, then a hole with the thickness of the plate and darkness behind it
   if(sore>.5){ vec3 P=vObj, e0=eaten(P); if(e0.x>-.95||e0.y>.01){ float n=ef(P*7.+uSeed*1.7), fine=ef(P*31.), e=e0.x+(n-.5)*.95-.30, fr=e0.z;
-    vec3 ox=dFdx(vObj),oy=dFdy(vObj),vx=dFdx(-vViewPosition),vy=dFdy(-vViewPosition),on3=normalize(cross(ox,oy)),vn=normalize(cross(vx,vy)),ve=normalize(-vViewPosition); float vc=dot(ve,vn); vec3 vt=ve-vn*vc; float g1=dot(vx,vx),g2=dot(vx,vy),g3=dot(vy,vy),dd=max(g1*g3-g2*g2,1e-20),b1=dot(vt,vx),b2=dot(vt,vy); vec3 V=ox*((b1*g3-b2*g2)/dd)+oy*((b2*g1-b1*g2)/dd)+on3*vc;
+    vec3 ox=dFdx(vObj),oy=dFdy(vObj),vx=dFdx(-vViewPosition),vy=dFdy(-vViewPosition),on3=normalize(cross(ox,oy)+N0*1e-12+vec3(0.,1e-20,0.)),vn=normalize(cross(vx,vy)+vec3(0.,0.,1e-12)),ve=normalize(-vViewPosition); float vc=dot(ve,vn); vec3 vt=ve-vn*vc; float g1=dot(vx,vx),g2=dot(vx,vy),g3=dot(vy,vy),dd=max(g1*g3-g2*g2,1e-20),b1=dot(vt,vx),b2=dot(vt,vy); vec3 V=ox*((b1*g3-b2*g2)/dd)+oy*((b2*g1-b1*g2)/dd)+on3*vc; { float vl=length(V); V=vl<8.&&vl>0.?V:-N0; /* nearly edge-on: no usable direction into the plate */ }
     float halo=ss(-.62,-.10,e), cut=ss(-.012,.012,e)*step(.2,vMat.r), bd=clamp(uBurn,0.,1.);
     vec3 steelC=mix(vec3(.115,.108,.092),vec3(.235,.222,.19),fine), rustC=mix(vec3(.050,.021,.009),vec3(.125,.055,.019),fine);
     float blis=ss(.52,.60,en(P*46.)+halo*.10); base=mix(base,base*.45+vec3(.030,.030,.010),halo*.75); gH+=blis*halo*(1.-ss(-.20,-.03,e))*.0013;
@@ -243,7 +243,7 @@ const COLOR = `
   { float w=uWet.x*ss(uWet.y+.05,uWet.y-.05,vObj.y+(nz-.5)*.12); w=max(w,uWet.z); base*=1.-w*(.30+.32*max(cloth,gear)); gWet=max(gWet,w*(.9-.45*max(cloth,gear))); }
   // burnt out
   float bn=ss(0.,1.,uBurn*1.7-big.b*.7); { vec3 bc=mix(vec3(.030,.028,.026),vec3(.135,.125,.113),ss(.42,.72,big.b*.7+gDet.b*.3)); bc=mix(bc,vec3(.170,.070,.028),ss(.50,.68,nz)*.75*step(.2,vMat.b+vMat.g+step(.9,vMat.a))); bc=mix(bc,vec3(.22,.205,.19),ss(.55,.95,up)*ss(.45,.7,gDet.b)*.6); base=mix(base,bc,bn); gBand*=1.-bn*.8; gWet*=1.-bn; }
-  diffuseColor.rgb=base; gMud=max(mud,bn); gBurn=bn;
+  if(!(dot(base,vec3(1.))<1e3)) base=vec3(.05); base=max(base,vec3(0.)); diffuseColor.rgb=base; gMud=max(mud,bn); gBurn=bn;
 }
 `;
 const px1 = (r, g, b, srgb) => { const t = new T.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); if (srgb) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };

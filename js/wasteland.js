@@ -3,7 +3,7 @@
 import { Man } from './men.js';
 import { Machine } from './machines.js';
 import { Heli } from './aircraft.js';
-import { Walker, charged } from './future.js';
+import { Walker, charged, Glider } from './future.js';
 import { angTo } from './unit.js';
 import { clamp, wrap, damp } from './rigmath.js';
 
@@ -32,6 +32,14 @@ const manned = C => class extends C {
 
 /** tanks and trucks */
 export class Wheels extends manned(Machine) { }
+/** a battle tank that burns: its gun throws one long beam of acid and has to cool down afterwards */
+export class Corroder extends manned(Machine) {
+  burn = {}; heat = 0; vent = 0; onT = 0;
+  muzzle(which) { return super.muzzle(which === 'hbeam' ? 'acbeam' : which); }
+  gunnery(dt) { Glider.prototype.laser.call(this, dt); }
+  cooling(dt) { if (this.burn.on) { this.burn.on = false; } if (this.vent > 0) { this.vent -= dt / this.w[0].def.cool; if (this.vent <= 0) { this.vent = 0; this.heat = 0; } } }
+  tick(dt) { super.tick(dt); if (this.pilot && !this.pilot.w) this.can = this.vent > 0 ? 'The gun is cooling' : `Heat ${Math.round(this.heat * 100)}%`; }
+}
 /** rockets that find men, machines and aircraft. Keeps its distance */
 export class Hailstorm extends manned(Machine) {
   gunFor(e, d) { const w = this.w[0]; return !e.submerged && d < w.def.range && d > w.def.min ? w : null; }
@@ -48,18 +56,40 @@ class Brawler extends manned(Walker) {
     if (now - (this.lostC || 0) < 2) { this.halt(); this.faceTo = this.faceY; this.status = 'Watching for the enemy'; return; } if (!this.route.pts || now > (this.pushT || 0)) { this.pushT = now + 7; const n = war.world.nav.nearest('foot', c.x, c.z, 30); if (n) this.go(n.x, n.z, D.spd * .75); else this.march(); } this.status = 'Hunting them down';
   }
 }
-export class Hulk extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind === 'man' ? 70 : 105, .55); } }
+export class Hulk extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind === 'man' ? 80 : 130, .6); } }
 export class Tick extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind === 'man' ? 110 : 170, .5); } }
 
 // ================================================================================================ the giant
-export class Doomsday extends manned(charged(Machine)) {
-  gunFor(e, d) { const w = this.w[0]; if (e.submerged || e.def.kind === 'air' && !(e.def.wide && e.speed < 12) || d > w.def.range || d < w.def.min) return null; return e.def.kind === 'man' && d < 200 && this.war.rnd() < .6 ? null : w; }
-  /** the barrel only swings a few degrees: the tracks do the rest */
-  aimWorld(at, dt) { const p = this.pos, F = this.def.yawFix, y = wrap(Math.atan2(at.x - p.x, at.z - p.z) - this.yaw), e = super.aimWorld(at, dt); this.turret = clamp(this.turret, -F, F); if (Math.abs(y) > F * .7) this.turnTo = Math.atan2(at.x - p.x, at.z - p.z); else if (Math.abs(y) < F * .3) this.turnTo = null; return Math.max(e, Math.abs(wrap(y - this.turret))); }
-  turnTo = null;
+/** the longest gun there is. Once it has begun to charge it goes on charging, whatever happens around it, and then it fires */
+export class Doomsday extends manned(Machine) {
+  turnTo = null; cg0 = 0; cgL = 0;
+  gunFor(e, d) { const w = this.w[0]; if (e.submerged || e.def.kind === 'air' && !(e.def.wide && e.speed < 12) || d > w.def.range || d < w.def.min || e === this.skip && this.war.time < this.skipT) return null; return w; }
+  choose() { const t = this.target, now = this.war.time, s = t && this.sees.get(t); if (this.cg0 && t?.alive && s && now - s.t < 4 && this.gunFor(t, this.dist(t))) { this.tw = this.w[0]; return { u: t, w: this.tw, d: this.dist(t) }; } return super.choose(); }
+  /** the barrel swings far to both sides; what lies further back, the tracks turn towards */
+  aimWorld(at, dt) { const p = this.pos, F = this.def.yawFix, y = wrap(Math.atan2(at.x - p.x, at.z - p.z) - this.yaw), e = super.aimWorld(at, dt); this.turret = clamp(this.turret, -F, F); if (Math.abs(y) > F * .8) this.turnTo = Math.atan2(at.x - p.x, at.z - p.z); else if (Math.abs(y) < F * .5) this.turnTo = null; return Math.max(e, Math.abs(wrap(y - this.turret))); }
+  begin() { const w = this.w[0], now = this.war.time; this.cgL = now; if (this.cg0 || !super.ready(w)) return; this.cg0 = now; this.war.audio.play(w.def.csnd, this.pos, { vol: w.def.cvol || .7 }); }
+  ready(w) { if (!super.ready(w)) return false; if (w !== this.w[0]) return true; this.begin(); return this.war.time - this.cg0 >= w.def.charge; }
+  spent(w) { super.spent(w); if (w === this.w[0]) this.cg0 = 0; }
+  chargeK() { return this.cg0 ? clamp((this.war.time - this.cg0) / this.w[0].def.charge, 0, 1) : 0; }
+  tick(dt) { const P = this.pilot, now = this.war.time; if (this.cg0) { if (P) { this.cgL = now; if (!P.w && now - this.cg0 >= this.w[0].def.charge) P.fire = true; } /* one click is enough: it charges and fires by itself */ else if (now - this.cgL > 3) this.cg0 = 0; } super.tick(dt); }
   drive(dt) { const P = this.pilot; if (!P && this.turnTo !== null && !(this.want > 0) && this.target) this.faceTo = this.turnTo; if (P && !P.turn && !P.fwd && this.turnTo !== null) { const e = wrap(this.turnTo - this.yaw); this.yaw = wrap(this.yaw + clamp(e, -this.def.turn * .8 * dt, this.def.turn * .8 * dt)); } super.drive(dt); }
-  gunnery(dt) { if (this.w[0].chg && this.war.time - this.w[0].chgL < .3) { this.want = 0; this.route.clear(); } super.gunnery(dt); }
-  fightMove(c, L) { const now = this.war.time, D = this.def; this.mode = 'fight'; if (this.target) { this.halt(); this.lostC = now; this.status = this.chargeK() > 0 ? 'Charging the gun' : 'Taking aim'; return; } if (now - (this.lostC || 0) < 3) { this.halt(); return; } if (c.d > 150 && this.go(c.x, c.z, D.spd * .8, { tol: 20 })) { this.status = 'Rolling forward'; return; } this.halt(); this.faceTo = angTo(this.pos, c); this.status = 'Waiting for a clear shot'; }
+  gunnery(dt) {
+    const war = this.war, now = war.time, w = this.w[0], D = w.def; if (now > (this.tgtT || 0)) { this.tgtT = now + .35; this.choose(); } const t = this.target; if (!t?.alive || !this.tw) return super.gunnery(dt);
+    const d = this.dist(t), left = Math.max(0, this.cg0 ? D.charge - (now - this.cg0) : 0), T = d / D.speed + left, at = this._at || (this._at = {}); t.aimPoint(at); at.x += t.vel.x * T; at.z += t.vel.z * T; const e = this.aimWorld(at, dt); if (e > .45) return; if (!this.ready(w) || e > .03) return;
+    const m = this.muzzle('doom'), L = Math.hypot(at.x - m.x, at.y - m.y, at.z - m.z) || 1, h = war.world.ray(m.x, m.y, m.z, (at.x - m.x) / L, (at.y - m.y) / L, (at.z - m.z) / L, Math.min(L, 55)); if (h && h.kind !== 'tree' && h.kind !== 'water' && h.t < 45 || war.arsenal.blocked(this, m.x, m.y, m.z, at.x, at.y, at.z, 2.5)) { this.noLos = (this.noLos || 0) + dt; if (this.noLos > 3) { this.noLos = 0; this.skip = t; this.skipT = now + 6; this.choose(); } return; } this.noLos = 0; // trees do not stop a shell of this size
+    war.arsenal.shoot(this, w, m, at, D.err * (1 + this.speed / this.def.spd), t); this.spent(w); this.shots++; this.engT = now; this.recoil = 1; this.swayV += Math.cos(this.turret) * .5; this.view?.shot('main'); this.status = 'Firing'; war.arsenal.after(2, () => this.alive && this.view?.near && war.audio.play('reload_cannon', this.pos, { vol: .7, pitch: .7 }));
+  }
+  fightMove(c, L) { const now = this.war.time, D = this.def; this.mode = 'fight'; if (this.target) { this.lostC = now; this.status = this.chargeK() > 0 ? 'Charging the gun' : this.w[0].next > now ? 'Reloading the gun' : 'Taking aim'; const d = this.dist(this.target); if (this.chargeK() > .55 && !(this.noLos > .5) || d < 420 && !(this.noLos > .5)) this.halt(); else if (this.go(this.target.pos.x, this.target.pos.z, D.spd * .7, { tol: 20 })) return; this.halt(); return; } if (now - (this.lostC || 0) < 3) { this.halt(); return; } if (c.d > 120 && this.go(c.x, c.z, D.spd * .85, { tol: 20 })) { this.status = 'Rolling forward'; return; } this.halt(); this.faceTo = angTo(this.pos, c); this.status = 'Waiting for a clear shot'; }
   hurt(h, k, ratio) { super.hurt(h, k, ratio); if (this.lostTrack && !h.mine && k < this.maxHp * .08) { this.lostTrack = 0; this.view?.tracks(0); } this.jam = 0; }
 }
-export const WASTE = { purger: Man, warden: Man, hulk: Hulk, outrider: Wheels, tick: Tick, corroder: Wheels, hailstorm: Hailstorm, vulture: Heli, crusher: Wheels, doomsday: Doomsday };
+// ================================================================================================ the gunship
+/** does not dart in and out like the others: it comes close, hangs around its victim and fires with everything until nothing is left */
+export class Vulture extends Heli {
+  think() {
+    const war = this.war, now = war.time, p = this.pos, D = this.def, low = this.hp < this.maxHp * .22; if (!low) { this.scare = 0; this.sore = false; } if (this.spool < .8 || low || now < this.breakT && this.brk || now - (this.warned || -9) < .5) return super.think();
+    let c = this.best(u => u.def.kind !== 'air', 1100); const air = [...this.sees].find(([e]) => e.alive && e.def.kind === 'air' && !e.def.jet && this.dist(e) < 330); if (air && (!c || c.d > 240 || this.id % 2)) c = { u: air[0], x: air[0].pos.x, z: air[0].pos.z, d: this.dist(air[0]) }; if (!c) { this.phase = null; return super.think(); }
+    const R = c.u.def.kind === 'man' ? 105 : c.u.def.kind === 'air' ? 170 : 145, seen = this.sees.has(c.u); this.settle = 0; this.hold = false; this.phase = 'fire'; this.target = seen ? c.u : this.target?.alive && this.sees.has(this.target) ? this.target : null; const aT = angTo(p, this.target?.pos || c); this.face = aT; if (now > (this.orbT || 0)) { this.orbT = now + 7 + war.rnd() * 9; if (war.rnd() < .5) this.orb *= -1; }
+    const a = Math.atan2(p.x - c.x, p.z - c.z), far = c.d > R * 1.7, b = a + (far ? 0 : this.orb * .34); this.move(c.x + Math.sin(b) * R, c.z + Math.cos(b) * R, far ? D.spd * .95 : 13, D.alt * (c.u.def.kind === 'man' ? .8 : 1)); if (far) this.status = 'Closing in'; else if (!/^Firing/.test(this.status) || !this.target) this.status = this.target ? 'Hunting it down' : 'Searching for targets';
+  }
+}
+export const WASTE = { purger: Man, warden: Man, hulk: Hulk, outrider: Wheels, tick: Tick, corroder: Corroder, hailstorm: Hailstorm, vulture: Vulture, crusher: Wheels, doomsday: Doomsday };
