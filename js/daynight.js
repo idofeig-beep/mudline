@@ -45,7 +45,7 @@ export function createDayNight(R) {
     ri = 1 - ri; const rt = rts[ri] = sky.pm.fromEquirectangular(tex, rts[ri]); R.scene.environment = rt.texture; R.scene.environmentRotation.y = 0;
   }
   const api = {
-    get on() { return on; }, get t() { return t; }, get weights() { return w; }, get storm() { return storm; },
+    get on() { return on; }, get len() { return on ? len : 0; }, get t() { return t; }, get weights() { return w; }, get storm() { return storm; },
     /** seconds for a whole day, 0 = off */
     async set(seconds) { if (!seconds) { if (on) { on = false; R.nightK = 0; await R.setTime(name || 'golden', true); } return; } len = seconds; if (on || busy) return; busy = true; sets = Object.fromEntries(await Promise.all(K.map(async k => [k, await sky.load(k)]))); busy = false; const from = R.time; on = true; name = ''; t = START[from] ?? START.golden; storm = rain = from === 'storm' ? 1 : 0; rainEnd = 60; nextRain = len * (.2 + Math.random() * .8); envKey = ''; apply(0, true); R.cut = true; },
     /** jump to a time of day (the button and the menu) */

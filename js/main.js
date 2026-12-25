@@ -37,7 +37,7 @@ async function start() {
   if (location.hash === '#perf') store.set('trace', '');
   if ($('lt')) $('lt').textContent = MAP.load || 'Loading'; const canvas = $('view');
   let R; if (!TEST) { store.set('boot', Date.now()); addEventListener('pagehide', leave); slow = setTimeout(easy, 30000); }
-  const quality = TEST ? 'medium' : ({ low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' }[store.get('q', 'auto')] || (froze ? 'low' : 'medium')), auto = store.get('q', 'auto') === 'auto';
+  const quality = TEST ? /lite/.test(location.search) ? 'low' : 'medium' : ({ low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' }[store.get('q', 'auto')] || (froze ? 'low' : 'medium')), auto = store.get('q', 'auto') === 'auto';
   try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
   if (froze || (auto && R.gpu.soft)) R.setQuality('low');
   if (R.gpu.soft) { const t = / Claude\//.test(navigator.userAgent) ? 'This window is not using your graphics card, so the game will be very slow here. Copy the link and open it in Chrome or Edge instead.' : 'Your browser is not using your graphics card, so the game will be very slow. Turn on “graphics acceleration” in the browser settings, then restart the browser.'; for (const i of ['soft', 'soft2']) { $(i).textContent = t; $(i).hidden = false; } }
@@ -54,11 +54,11 @@ async function start() {
   if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
   cam.enabled = TEST; const time = { scale: 1, target: 1 };
   R.closest = p => { let m = 99; for (const u of war.units) { const q = u.pos, d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) - (u.def.radius || 2) - 1; if (d < m) m = d; } return m; };
-  cam.where = war.at; const beacons = createBeacons(R);
-  const ui = createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE });
+  cam.where = war.at; const core = {}; const beacons = createBeacons(R);
+  const ui = createUI({ beacons, R, world, fx, audio, cam, war, time, store, THREE, core });
 
   const lap = {}; let lt = 0; const L = PERF ? n => { const t = performance.now(); if (n) lap[n] = t - lt; lt = t; } : () => {}; // time per part, only with #perf
-  const step = dt => { // dt = real seconds
+  let shown = 0; const step = dt => { // dt = real seconds
     time.scale += (time.target - time.scale) * Math.min(1, dt * 8); if (Math.abs(time.scale - time.target) < .01) time.scale = time.target;
     R.timeScale = time.scale; const sdt = dt * time.scale;
     audio.setTimeScale(time.scale); L();
@@ -67,7 +67,7 @@ async function start() {
     R.dn.update(sdt); world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
     ui.update(dt); L('ui');
   };
-  step.lap = lap;
+  step.lap = lap; core.step = step; core.shown = () => shown;
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
   if (R.ready) await R.ready(); step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
@@ -77,7 +77,7 @@ async function start() {
   if (froze && !R.gpu.soft) $('froze').hidden = false;
   ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
   addEventListener('resize', () => R.resize(innerWidth, innerHeight));
-  let last = performance.now(), shown = 0; const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
+  let last = performance.now(); const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
   const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; const w0 = performance.now(); R.crowd += (Math.max(war.busy || 0, R.strain) - R.crowd) * Math.min(1, dt * .7); step(dt); const d0 = performance.now(); draw(dt); shown = performance.now(); R.drawMs = shown - d0; R.workMs += (shown - w0 - R.workMs) * .06; };
   requestAnimationFrame(loop);
   window.MUDLINE = { R, world, war, fx, cam, audio, time };
