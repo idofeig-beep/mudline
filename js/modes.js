@@ -12,8 +12,8 @@ import * as MED from './data-medieval.js';
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
 export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 900, blackhawk: 780, chinook: 960, f22: 800, su35: 950, a10: 1300, reaper: 900, fpv: 150, lancer: 240, aegis: 230, phantom: 230, hound: 290, glider: 920, strider: 1220, sentinel: 980, juggernaut: 900, manta: 740, halo: 2600, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
 Object.assign(COST, ALN.COST, MED.COST);
-const KINDS = { aliens: { sets: ALN.SETS, boss: ALN.BOSS }, medieval: { sets: MED.SETS, boss: MED.BOSS } };
-export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['aliens', 'Aliens'], ['medieval', 'Medieval'], ['all', 'Everything'], ['mix', 'Each a different one']];
+const KINDS = { aliens: { sets: ALN.SETS, boss: ALN.BOSS } }; // the medieval army is for the sandbox only
+export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['aliens', 'Aliens'], ['all', 'Everything'], ['mix', 'Each a different one']];
 const CARGO = {}; // what a transport is worth without the soldiers inside: they are paid for when they fall themselves
 export const START = 2500, BASE = 14, FLAG = 8, CAP = 120;
 /** AI teammates: everyone in the team has a purse of their own and gets only this part of the money, so that a team together has a little more than one player alone. PURSE: at the start, PAY: per second and for flags, HEAD: for kills (everybody is paid for every kill of the team) */
@@ -86,7 +86,7 @@ export function createModes(war) {
   // ------------------------------------------------------------------ where new units may arrive
   function zones(id, w = G.team) { const t = teamOf(w), d = war.spec[id], air = d.kind === 'air', sea = d.kind === 'sea'; if (G.kind === 'last') return [{ x: G.gate.x, z: G.gate.z, r: sea ? 420 : air ? 190 : 135 }]; const L = W.outposts.filter(o => o.owner === t).map(o => ({ x: o.x, z: o.z, r: sea ? 330 : air ? 170 : 95, o })); if (!L.length) { const h = G.homes[t]; L.push({ x: h.x, z: h.z, r: sea ? 420 : 75, home: 1 }); } return L; }
   function canDeploy(id, x, z, w = G.team) { const t = teamOf(w);
-    const c = war.canPlace(id, x, z); if (!c.ok) return c; const no = reason => ({ ...c, ok: false, reason }), d = war.spec[id]; if (count(w) + 1 + (d.cargo?.length || 0) > cap(w)) return no(`Your army is full (${cap(w)})`);
+    const c = war.canPlace(id, x, z); if (!c.ok) return c; const no = reason => ({ ...c, ok: false, reason }), d = war.spec[id]; if (d.grp === 'medieval') return no('Medieval units are only in the sandbox'); if (count(w) + 1 + (d.cargo?.length || 0) > cap(w)) return no(`Your army is full (${cap(w)})`);
     const zs = zones(id, w), q = zs.find(q => Math.hypot(q.x - c.x, q.z - c.z) < q.r); if (!q) return no(G.kind === 'last' ? 'Too far from the headquarters' : zs[0].home ? 'You have no flag. New units land in the marked circle' : 'Place units near a flag you hold');
     if (d.kind === 'man' || d.kind === 'veh') { let bad = 0; war.grid.each(c.x, c.z, 38, u => { if (u.team !== t && u.alive && !u.down && u.def.kind !== 'air') bad = 1; }); if (bad) return no('Enemies are too close'); } return c;
   }
@@ -182,6 +182,6 @@ export function createModes(war) {
 
   // ------------------------------------------------------------------ saving
   function save() { if (!G || G.over) return null; const w = G.wave; return { kind: G.kind, level: G.level, army: G.army, team: G.team, foes: G.foes, watch: G.watch, pals: G.pals.length, mix: G.mix, t: Math.round(G.t), money: Object.fromEntries([...G.teams, ...G.pals].map(t => [t, Math.round(G.money[t])])), made: Object.fromEntries([...G.teams, ...G.pals].map(t => [t, Math.round(G.made[t])])), kills: G.kills, ups: G.ups, taken: G.taken, wave: w && (w.on ? w.n - 1 : w.n), hp: G.hq && +(G.hq.hp / G.hq.maxHp).toFixed(3) }; }
-  function restore(s) { G.t = s.t || 0; G.taken = s.taken || 0; if (Array.isArray(s.mix)) G.mix = s.mix; for (const t of [...G.teams, ...G.pals]) { G.money[t] = +s.money?.[t] || 0; G.made[t] = +s.made?.[t] || 0; G.kills[t] = +s.kills?.[t] || 0; G.ups[t] = { ...(s.ups?.[t] || {}) }; } for (const t of G.teams) apply(t); if (G.hq) { G.hq.maxHp = HQ.hp * (1 + .25 * lvl(G.team, 'walls')); G.hq.hp = Math.max(1, G.hq.maxHp * (s.hp || 1)); G.wave.n = s.wave || 0; G.wave.next = 25; } }
+  function restore(s) { G.t = s.t || 0; G.taken = s.taken || 0; if (Array.isArray(s.mix)) { const L = s.mix.filter(k => k === 'now' || KIN[k]); if (L.length) G.mix = L; } for (const t of [...G.teams, ...G.pals]) { G.money[t] = +s.money?.[t] || 0; G.made[t] = +s.made?.[t] || 0; G.kills[t] = +s.kills?.[t] || 0; G.ups[t] = { ...(s.ups?.[t] || {}) }; } for (const t of G.teams) apply(t); if (G.hq) { G.hq.maxHp = HQ.hp * (1 + .25 * lvl(G.team, 'walls')); G.hq.hp = Math.max(1, G.hq.maxHp * (s.hp || 1)); G.wave.n = s.wave || 0; G.wave.next = 25; } }
   return { start, stop, drop, get game() { return G; }, lvl: (id, t) => G ? lvl(t || G.team, id) : 0, cap };
 }

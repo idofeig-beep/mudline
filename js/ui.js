@@ -38,7 +38,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   $('teams').innerHTML = TEAMS.map((t, i) => `<button role="radio" data-t="${t.id}" data-tip="${t.name} team" data-key="${i + 1}" style="--c:${t.color}" aria-label="${t.name} team"></button>`).join('');
   $('cats').innerHTML = CATS.map(c => `<button class="liq" data-c="${c[0]}">${c[1]}</button>`).join('');
   const thumbs = {}; for (const u of UNITS) Promise.resolve(war.thumb(u.id)).then(s => { thumbs[u.id] = s; const im = document.querySelector(`.card[data-u="${u.id}"] img`); if (im) im.src = s; }).catch(() => {});
-  function cards() { if (play?.cards(cat)) return marks(); $('cards').innerHTML = UNITS.filter(u => u.cat === cat).map(u => `<button class="card liq" data-u="${u.id}"><img alt="" draggable="false" src="${thumbs[u.id] || 'data:,'}"><b>${esc(u.name)}</b>${paid() ? `<em>$${play.game.price(u.id)}</em>` : ''}</button>`).join(''); marks(); }
+  function cards() { const no = !!play?.game; $('cats').querySelector('[data-c=medieval]').style.display = no ? 'none' : ''; if (no) { if (cat === 'medieval') cat = 'infantry'; if (D[pick]?.cat === 'medieval') choose(pick); } if (play?.cards(cat)) return marks(); $('cards').innerHTML = UNITS.filter(u => u.cat === cat).map(u => `<button class="card liq" data-u="${u.id}"><img alt="" draggable="false" src="${thumbs[u.id] || 'data:,'}"><b>${esc(u.name)}</b>${paid() ? `<em>$${play.game.price(u.id)}</em>` : ''}</button>`).join(''); marks(); }
   function marks() {
     document.documentElement.style.setProperty('--team', T[team].color);
     for (const b of $('teams').children) { b.classList.toggle('on', b.dataset.t === team); b.setAttribute('aria-checked', b.dataset.t === team); }
