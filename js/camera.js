@@ -1,4 +1,5 @@
 // The player: a free camera with weight, a follow/orbit mode, and a film director that cuts between good angles of the action.
+import { EXTRA } from './maps.js';
 import * as THREE from 'three';
 const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -41,7 +42,7 @@ export function createCam({ R, world, dom }) {
   // ------------------------------------------------------------------ keep out of the ground, water and walls
   /** how low the camera may go: where the water is deep enough it can dive, down to the bed */
   const pt = { x: 0, z: 0 }, floor = (x, z, y0, min, dive) => { const g = world.height(x, z), fl = world.ground(x, z, y0 - 1.2), w = world.water(x, z); return dive && w - g > 1.5 ? Math.max(g, fl) + Math.min(min, .6) : Math.max(g, fl, w - .35) + min; };
-  function clear(p, min = 1.1, dive) { const y = floor(p.x, p.z, p.y, min, dive); if (p.y < y) p.y = y; if (heightOver() < 40) { pt.x = p.x; pt.z = p.z; if (world.push(pt, .55, p.y - .8, 1.2, false)) { p.x = pt.x; p.z = pt.z; } } p.x = clamp(p.x, -1700, 1700); p.z = clamp(p.z, -1700, 1700); p.y = Math.min(p.y, 520); }
+  function clear(p, min = 1.1, dive) { const y = floor(p.x, p.z, p.y, min, dive); if (p.y < y) p.y = y; if (heightOver() < 40) { pt.x = p.x; pt.z = p.z; if (world.push(pt, .55, p.y - .8, 1.2, false)) { p.x = pt.x; p.z = pt.z; } } p.x = clamp(p.x, -1700 - EXTRA, 1700 + EXTRA); p.z = clamp(p.z, -1700 - EXTRA, 1700 + EXTRA); p.y = Math.min(p.y, 520); }
   const n1 = (a, s) => Math.sin(a * 1.31 + s) * .5 + Math.sin(a * 2.17 + s * 2.3) * .3 + Math.sin(a * 4.03 + s * 1.7) * .2;
   // nearest drawn distance: tiny close to things, larger high up, where a tiny one leaves too little depth precision and surfaces lying close together flicker
   const clip = () => {

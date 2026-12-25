@@ -1,19 +1,21 @@
 // Heightfield + ground masks. All other modules (nav, terrain mesh, water, flora) read the ground from here.
 import { getBin } from './bin.js';
-import { MAP, asset } from './maps.js';
+import { MAP, asset, SIZE } from './maps.js';
 import { rng, noise, fbm, smooth } from './rand.js';
 export { rng, noise, fbm, smooth };
 // Grid: 2048 x 2048 samples, 1 m apart, covering [-1024,1024). Baked at 2 m by tools/build/gen_map.py.
-export const HN = 2048, HO = -1024;
-const BN = 1024, BS = 2;
+export const HN = SIZE, HO = -SIZE / 2, BN = SIZE / 2;
+const BS = 2;
 
 async function loadMask(url) { // rgb png -> Uint8 rgba
   const img = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   return g.getImageData(0, 0, img.width, img.height).data;
 }
+/** the large map's heights are zipped */
+const unpack = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return new Response(new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export async function loadMap() {
-  const [raw, info, ma, mb] = await Promise.all([getBin(asset('height.bin')), fetch(asset('map.json')).then(r => r.json()), loadMask(asset('mask_a.png')), loadMask(asset('mask_b.png'))]);
+  const [raw, info, ma, mb] = await Promise.all([MAP.packed ? unpack(asset('height.pack')) : getBin(asset('height.bin')), fetch(asset('map.json')).then(r => r.json()), loadMask(asset('mask_a.png')), loadMask(asset('mask_b.png'))]);
   const b = new Uint8Array(raw), n = BN * BN, B = new Float32Array(n), q = new Uint16Array(n);
   for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) { const k = j * BN + i, d = b[k] | (b[k + n] << 8); q[k] = i ? q[k - 1] + d : j ? q[k - BN] + d : d; B[k] = q[k] / 65535 * 120 - 40; }
   // upsample 2 m -> 1 m with Catmull-Rom, then add small natural relief away from roads
@@ -35,10 +37,10 @@ function away(mark, n, max) { const D = new Float32Array(n * n); for (let k = 0;
 const LEVEL = [[206, 446, 78, 0], [-484, -438, 50], [-452, 304, 52], [20, 26, 55], [345, -490, 52], [572, -92, 74], [455, 468, 66], [-598, 302, 34], [-372, 124, 20], [-520, 214, 20]];
 /** hills, knolls and dips on the islands (roads only rise and fall gently, settlements stay level) and a sea that really gets deep */
 function relief(H, B, ma, mb, info) {
-  const n = BN / 2, wet = new Uint8Array(n * n), road = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * 2 * BN + i * 2, k = j * n + i; wet[k] = B[q] < .9 ? 1 : 0; road[k] = ma[q * 4 + 2] > 60 || ma[(q + 1) * 4 + 2] > 60 || ma[(q + BN) * 4 + 2] > 60 ? 1 : 0; }
+  const flat = LEVEL.concat(MAP.level || []), n = BN / 2, wet = new Uint8Array(n * n), road = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * 2 * BN + i * 2, k = j * n + i; wet[k] = B[q] < .9 ? 1 : 0; road[k] = ma[q * 4 + 2] > 60 || ma[(q + 1) * 4 + 2] > 60 || ma[(q + BN) * 4 + 2] > 60 ? 1 : 0; }
   const dW = away(wet, n, 260), dR = away(road, n, 120), add = new Float32Array(n * n), swell = (x, z) => 12 * smooth(-.42, .45, fbm(x * .0042 + 3.7, z * .0042 - 8.2, 2) * 1.5) ;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const k = j * n + i; if (wet[k]) continue; const x = HO + i * 4 + 2, z = HO + j * 4 + 2; let lv = 1, sw = swell(x, z); for (const L of LEVEL) { const d = Math.hypot(x - L[0], z - L[1]); if (d < L[2] + 60) { const w = smooth(L[2], L[2] + 60, d); lv = Math.min(lv, w); sw = (L[3] ?? Math.min(6, swell(L[0], L[1]))) * (1 - w) + sw * w; } } for (const b of info.bridges) for (const [bx, bz] of [[b.ax, b.az], [b.bx, b.bz]]) { const d = Math.hypot(x - bx, z - bz); if (d < 90) { const w = smooth(24, 90, d); lv = Math.min(lv, w); sw *= w; } }
+    const k = j * n + i; if (wet[k]) continue; const x = HO + i * 4 + 2, z = HO + j * 4 + 2; let lv = 1, sw = swell(x, z); for (const L of flat) { const d = Math.hypot(x - L[0], z - L[1]); if (d < L[2] + 60) { const w = smooth(L[2], L[2] + 60, d); lv = Math.min(lv, w); sw = (L[3] ?? Math.min(6, swell(L[0], L[1]))) * (1 - w) + sw * w; } } for (const b of info.bridges) for (const [bx, bz] of [[b.ax, b.az], [b.bx, b.bz]]) { const d = Math.hypot(x - bx, z - bz); if (d < 90) { const w = smooth(24, 90, d); lv = Math.min(lv, w); sw *= w; } }
     const shore = smooth(12, 115, dW[k]), off = smooth(6, 42, dR[k]) * lv, knoll = smooth(-.04, .42, fbm(x * .0092 - 21, z * .0092 + 5, 3) * 1.55), dip = smooth(.05, .5, fbm(x * .0125 + 60, z * .0125 + 31, 2) * 1.5), swamp = 1 - mb[(j * 2 * BN + i * 2) * 4 + 2] / 255;
     add[k] = (sw * shore + (17 * knoll * (.55 + .45 * smooth(0, .5, noise(x * .021, z * .021) + .3)) - 4.2 * dip * (1 - knoll)) * off * smooth(14, 78, dW[k])) * swamp;
   }

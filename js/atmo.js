@@ -5,6 +5,7 @@
 //  - CHEAP_IBL          -> sky light from 9 spherical harmonics instead of a cube map (ground and plants)
 // Uniforms live in arrays, because three copies array *references* into each material: one write updates all of them.
 import * as THREE from 'three';
+import { SIZE } from './maps.js';
 const v4 = (x = 0, y = 0, z = 0, w = 0) => new THREE.Vector4(x, y, z, w);
 export const U = {
   wU: { value: Array.from({ length: 12 }, () => v4()) },              // see names below
@@ -27,7 +28,7 @@ uniform vec4 wU[12]; uniform mat4 csmM[4]; uniform highp sampler2DShadow csmMap[
 #define SUN_COL wU[1].rgb
 #define WET wU[1].w
 vec3 hazeColor(vec3 v){ float s=dot(normalize(v+vec3(0.,1e-4,0.)),SUN_DIR)*.5+.5; vec3 c=mix(wU[2].rgb,wU[3].rgb,s*s*s*(.35+.65*s*s)); return c+SUN_COL*(.00055/pow(1.8101-1.8*(s*2.-1.),1.5))*.16; }
-float skyVis(vec3 p){ vec2 q=texture(skyOcc[0],p.xz/2048.+.5).rg; return mix(1.-.56*q.r,1.,clamp((p.y-q.g*255./4.+8.)/11.-.35,0.,1.)); } // g = ground height*4 of the canopy base
+float skyVis(vec3 p){ vec2 q=texture(skyOcc[0],p.xz/${SIZE}.+.5).rg; return mix(1.-.56*q.r,1.,clamp((p.y-q.g*255./4.+8.)/11.-.35,0.,1.)); } // g = ground height*4 of the canopy base
 float layerDepth(float d,float cy,float dy,float H){ // optical length of an exponential layer along the view ray
   float a=exp(-max(cy,-2.)/H), k=dy/H; return a*(abs(k)>1e-3?(1.-exp(-clamp(k,-60.,60.)))/k:1.)*d; }
 float mistNoise(vec3 p){ vec2 q=p.xz*.011+vec2(TIME*.006,TIME*.003); return .55+.45*(sin(q.x*3.1+sin(q.y*2.3+1.3)*1.7)*sin(q.y*2.7+sin(q.x*1.9)*1.4)); }

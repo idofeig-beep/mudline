@@ -1,5 +1,6 @@
 // machines.js: tanks, carriers, trucks, artillery and flak. Weighty driving, turrets that take time to swing, hull-down
 // firing positions, reversing out of trouble behind smoke, shot-off tracks, cook-offs and crews that bail out.
+import { EXTRA } from './maps.js';
 import { Unit, Route, angTo, an } from './unit.js';
 import { clamp, wrap, damp } from './rigmath.js';
 import { crew, gunner, pedals } from './pilot.js';
@@ -52,7 +53,7 @@ export class Machine extends Unit {
     // never over the side of a bridge or a quay: stop at the edge and creep back to the middle
     const off = (x, z) => { const b = hw * .8, y = p.y - 2.4, h = p.y + .6; return W.ground(x + c * b, z - s * b, h) < y || W.ground(x - c * b, z + s * b, h) < y ? W.ground(x, z, h) < y ? 2 : 1 : 0; };
     if (!swim && this.floating < .3 && W.depth(nx, nz) > 1.5 && off(nx, nz) > off(p.x, p.z)) { this.fwd *= .7; nx = p.x; nz = p.z; const q = tgt || this.route.pts?.[this.route.i]; if (q) { const L = Math.hypot(q.x - p.x, q.z - p.z) || 1, ex = p.x + (q.x - p.x) / L * 1.2 * dt, ez = p.z + (q.z - p.z) / L * 1.2 * dt; if (off(ex, ez) <= off(p.x, p.z)) { nx = ex; nz = ez; } } }
-    if (Math.max(Math.abs(nx), Math.abs(nz)) < (this.pilot ? 1200 : 940)) { p.x = nx; p.z = nz; } else { this.fwd *= .5; this.route.clear(); }
+    if (Math.max(Math.abs(nx), Math.abs(nz)) < (this.pilot ? 1200 : 940) + EXTRA) { p.x = nx; p.z = nz; } else { this.fwd *= .5; this.route.clear(); }
     this.vel.x = s * this.fwd; this.vel.z = c * this.fwd; this.speed = Math.abs(this.fwd); this.moving = this.speed > .4 || Math.abs(this.yawV) > .1; const half = this.def.size[0]; this.dist_[0] += (this.fwd + -this.yawV * half) * dt; this.dist_[1] += (this.fwd + this.yawV * half) * dt; // left, right running gear
     // stand on the ground
     const q = (x, z) => W.ground(p.x + x * c + z * s, p.z + z * c - x * s, p.y + .6), L = hl * .78, B = hw * .85, e0 = (h) => h < g0 - 2 && g0 > p.y - 1.2 ? g0 : h, fl = e0(q(B, L)), fr = e0(q(-B, L)), rl = e0(q(B, -L)), rr = e0(q(-B, -L)); let y = (fl + fr + rl + rr) / 4, pt = -Math.atan2((fl + fr - rl - rr) / 2, 2 * L), rl_ = Math.atan2((fl + rl - fr - rr) / 2, 2 * B); y = Math.max(y, (g0 + y) / 2); if (this.floating > .02) { const wy = W.water(p.x, p.z) - .95 - (D.sunk || 0); y = y + (Math.max(wy, y) - y) * this.floating; pt *= 1 - this.floating; rl_ *= 1 - this.floating; pt += Math.sin(now * 1.3 + this.id) * .014 * this.floating; rl_ += Math.sin(now * 1.7 + this.id * 2) * .02 * this.floating; }

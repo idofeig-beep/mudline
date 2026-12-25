@@ -1,7 +1,8 @@
 // zones.js: the ring of every outpost, painted straight onto the ground (terrain and grass shaders call zonePaint).
 // White = nobody holds it, otherwise the holder's colour. While it is being taken, the new colour is painted around the ring.
 import * as THREE from 'three';
-const N = 6, zP = { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, -99, 0)) }, zC = { value: Array.from({ length: N }, () => new THREE.Vector4(1, 1, 1, 0)) };
+import { MAP } from './maps.js';
+const N = Math.max(6, MAP.outposts.length), zP = { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, -99, 0)) }, zC = { value: Array.from({ length: N }, () => new THREE.Vector4(1, 1, 1, 0)) };
 export const zoneUniforms = { zP, zC };
 export const ZONE_GLSL = /* glsl */`
 uniform vec4 zP[${N}], zC[${N}];

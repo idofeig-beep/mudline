@@ -3,7 +3,7 @@
 import { zoneUniforms, ZONE_GLSL } from './zones.js';
 import { getBin } from './bin.js';
 import * as THREE from 'three';
-import { rng } from './map.js';
+import { rng, HN } from './map.js';
 import { sheetArray, noiseTex } from './textures.js';
 import { MAP, asset } from './maps.js';
 export const LAY = { plaster: 0, brick: 1, stone: 2, concrete: 3, planks: 4, grey: 5, iron: 6, container: 7, rust: 8, tiles: 9, slate: 10, sack: 11, floor: 12, rock: 13, gravel: 14, grass: 15 };
@@ -50,7 +50,7 @@ export function kitMaterial(kit, terr, inst, frac = null) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, uni);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK,aC; varying vec2 vTu; flat varying vec4 vK; varying float vAo; varying vec3 vC,vWN; varying vec4 vI; varying float vD;' + PARS).replace('#include <beginnormal_vertex>', `${frac ? 'vec4 sA_=sGet(0),sB_=sGet(1),sC_=sGet(2);' : ''} vec3 objectNormal=${frac ? 'qrot(sB_,normal.xyz)' : inst ? 'qrot(iB,normalize(normal.xyz/vec3(1.,iC.x,1.)))' : 'normal.xyz'}; vWN=normalize((modelMatrix*vec4(objectNormal,0.)).xyz); vTu=uv; vK=aK; vAo=aK.z/255.; vC=aC.rgb*2.008; vD=aC.a; vI=${inst ? 'iC' : 'vec4(1.,0.,0.,0.)'};`).replace('#include <begin_vertex>', POS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-      ${frac ? 'varying vec3 vR; varying float vDu; uniform vec4 uH[12]; uniform float uK[12];' : ''} uniform highp sampler2DArray bC,bN,mC,mN; uniform sampler2D hTex,nTex; varying vec2 vTu; flat varying vec4 vK; varying float vAo; varying vec3 vC,vWN; varying vec4 vI; varying float vD; ${inst || frac ? '' : ZONE_GLSL} float kR,kAO,kM; vec3 kN; ${K.pars} float hAt(ivec2 p){ return texelFetch(hTex,clamp(p,ivec2(0),ivec2(2047)),0).r; } float hBil(vec2 w){ vec2 u=w+1024.; vec2 i=floor(u),f=u-i; ivec2 p=ivec2(i); return mix(mix(hAt(p),hAt(p+ivec2(1,0)),f.x),mix(hAt(p+ivec2(0,1)),hAt(p+ivec2(1,1)),f.x),f.y); }`)
+      ${frac ? 'varying vec3 vR; varying float vDu; uniform vec4 uH[12]; uniform float uK[12];' : ''} uniform highp sampler2DArray bC,bN,mC,mN; uniform sampler2D hTex,nTex; varying vec2 vTu; flat varying vec4 vK; varying float vAo; varying vec3 vC,vWN; varying vec4 vI; varying float vD; ${inst || frac ? '' : ZONE_GLSL} float kR,kAO,kM; vec3 kN; ${K.pars} float hAt(ivec2 p){ return texelFetch(hTex,clamp(p,ivec2(0),ivec2(${HN - 1})),0).r; } float hBil(vec2 w){ vec2 u=w+${HN / 2}.; vec2 i=floor(u),f=u-i; ivec2 p=ivec2(i); return mix(mix(hAt(p),hAt(p+ivec2(1,0)),f.x),mix(hAt(p+ivec2(0,1)),hAt(p+ivec2(1,1)),f.x),f.y); }`)
       .replace('#include <map_fragment>', /* glsl */`
       vec2 dx=dFdx(vTu),dy=dFdy(vTu); vec3 W=vFogWorld,pX=dFdx(W),pY=dFdy(W); ${frac ? 'W=vR;' : ''} vec3 N0=normalize(vWN)*(gl_FrontFacing?1.:-1.); int L=int(vK.x+.5); vec3 c,nh; bool mod_=vK.y>127.; if(mod_){ c=textureGrad(mC,vec3(vTu,vK.x),dx,dy).rgb; nh=textureGrad(mN,vec3(vTu,vK.x),dx,dy).xyz; } else { c=textureGrad(bC,vec3(vTu,vK.x),dx,dy).rgb; nh=textureGrad(bN,vec3(vTu,vK.x),dx,dy).xyz; }
       if(!mod_&&N0.y>.8){ float am=smoothstep(8.,40.,distance(W,cameraPosition))*.92, ml=log2(float(textureSize(bC,0).x)); if(am>.01){ vec3 lo=textureLod(bC,vec3(vTu,vK.x),ml-4.5).rgb, me=textureLod(bC,vec3(vTu,vK.x),ml).rgb; c=mix(c,c*clamp(me/max(lo,vec3(.004)),.4,2.2),am); c=mix(c,me,smoothstep(22.,70.,distance(W,cameraPosition))*.85); vec4 q=texture2D(nTex,W.xz*.019+.2); c*=mix(1.,.66+.40*q.r+.30*texture2D(nTex,W.xz*.083).g,am); nh.xy=mix(nh.xy,vec2(.5),am*.75); } }

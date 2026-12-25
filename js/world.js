@@ -9,7 +9,7 @@ import { createTerrain } from './terrain.js';
 import { createWater } from './water.js';
 import { createFlora } from './flora.js';
 import { U } from './atmo.js';
-import { MAP } from './maps.js';
+import { MAP, EXTRA } from './maps.js';
 import { createProps, PROPDEF, ROCKDEF } from './props.js';
 import { dress, raiseCity } from './city-build.js';
 
@@ -60,13 +60,13 @@ export async function createWorld({ R, onProgress = () => {} }) {
   for (const q of MAP.quays || []) solids.addPlatform({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, yaw: 0, hx: (q.x1 - q.x0) / 2, hz: (q.z1 - q.z0) / 2, y: q.y, surface: 'concrete', obj: null }); await MAP.solids?.(world);
   // ------------------------------------------------------------------ bridges
   world.bridges = map.info.bridges.map(b => { const e = { ...b, maxHp: b.hp, alive: true, solids: [], stage: 0 }; const dx = b.bx - b.ax, dz = b.bz - b.az, L = Math.hypot(dx, dz); e.len = L; e.yaw = Math.atan2(dx, dz); e.x = (b.ax + b.bx) / 2; e.z = (b.az + b.bz) / 2;
-    e.setSolid = on => { if (on && !e.platform) { e.platform = solids.addPlatform({ x: e.x, z: e.z, yaw: e.yaw, hx: b.w / 2, hz: L / 2 + 2.2, y: b.y + .02, surface: b.kind === 'wood' ? 'wood' : 'concrete', obj: e }); e.solids.push(solids.add({ t: 'box', x: e.x, z: e.z, yaw: e.yaw, hx: b.w / 2, hz: L / 2, y0: b.y - .7, y1: b.y - .02, kind: 'bridge', obj: e, cov: 0 })); const n = Math.max(1, Math.round(L / (b.id === 'strait' ? 27 : 19)) - 1); e.piers = n; for (let i = 1; i <= n; i++) { const t = i / (n + 1); e.solids.push(solids.add({ t: 'cyl', x: b.ax + dx * t, z: b.az + dz * t, r: 1.3, y0: -20, y1: b.y - .7, kind: 'bridge', obj: e, cov: 0 })); } } else if (!on && e.platform) { solids.removePlatform(e.platform); e.platform = null; e.solids.splice(0).forEach(s => solids.remove(s)); } };
+    e.setSolid = on => { if (on && !e.platform) { e.platform = solids.addPlatform({ x: e.x, z: e.z, yaw: e.yaw, hx: b.w / 2, hz: L / 2 + 2.2, y: b.y + .02, surface: b.kind === 'wood' ? 'wood' : 'concrete', obj: e }); e.solids.push(solids.add({ t: 'box', x: e.x, z: e.z, yaw: e.yaw, hx: b.w / 2, hz: L / 2, y0: b.y - .7, y1: b.y - .02, kind: 'bridge', obj: e, cov: 0 })); const n = Math.max(1, Math.round(L / (b.id === 'strait' || MAP.size && b.kind === 'truss' ? 27 : 19)) - 1); e.piers = n; for (let i = 1; i <= n; i++) { const t = i / (n + 1); e.solids.push(solids.add({ t: 'cyl', x: b.ax + dx * t, z: b.az + dz * t, r: 1.3, y0: -20, y1: b.y - .7, kind: 'bridge', obj: e, cov: 0 })); } } else if (!on && e.platform) { solids.removePlatform(e.platform); e.platform = null; e.solids.splice(0).forEach(s => solids.remove(s)); } };
     e.setSolid(true);
     e.repair = amt => { e.hp = Math.min(e.maxHp, e.hp + amt); if (!e.alive && e.hp >= e.maxHp * .6) { e.alive = true; e.setSolid(true); nav.bridgeChanged(e); vis.props.bridgeState(e); } else vis.props.bridgeState(e); };
     return e; });
 
   // ------------------------------------------------------------------ queries
-  world.height = (x, z) => map.height(x, z); world.normal = (x, z, out = {}) => map.normal(x, z, out); world.depth = (x, z) => -map.height(x, z); world.inside = (x, z) => Math.abs(x) <= 800 && Math.abs(z) <= 800;
+  world.height = (x, z) => map.height(x, z); world.normal = (x, z, out = {}) => map.normal(x, z, out); world.depth = (x, z) => -map.height(x, z); world.inside = (x, z) => Math.abs(x) <= 800 + EXTRA && Math.abs(z) <= 800 + EXTRA;
   world.ground = (x, z, yHint = 1e9) => { const h = map.height(x, z), p = solids.platform(x, z, yHint + 1.2); return p > h - .4 ? p : h; };
   world.surface = (x, z, yHint = 1e9) => {
     const h = map.height(x, z), p = solids.platform(x, z, yHint + 1.2); if (p > h - .4 && solids.hit) return solids.hit.surface; if (h < -.06) return 'water'; for (const q of MAP.quays || []) if (x > q.x0 - 2 && x < q.x1 + 5 && z > q.z0 - 2 && z < q.z1 + 2) return 'concrete'; if (MAP.surface) { const s = MAP.surface(map, x, z, h); if (s) return s; }

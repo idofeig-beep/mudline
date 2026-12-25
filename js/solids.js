@@ -1,6 +1,7 @@
+import { SIZE } from './maps.js';
 // Everything solid that is not terrain: trunks, rocks, walls, sandbags, decks. Used for line of sight, projectile rays, cover and pushing units out of things.
 // A solid: {t:'cyl'|'box', x,z, y0,y1, r | hx,hz,yaw, kind:'tree'|'rock'|'building'|'bridge'|'prop', obj, cov (cover height, 0 = none), crown:{r,y0,y1,k}|null, soft (vehicles may crush it)}
-const CS = 8, CN = 256, O = -1024;
+const CS = 8, CN = SIZE / 8, O = -SIZE / 2;
 export class Solids {
   constructor(map) { this.map = map; this.cells = new Array(CN * CN).fill(null); this.stamp = 0; this.all = new Set(); this.platforms = new Array(CN * CN).fill(null); this.smokes = []; this.sea = 0; }
   add(s) {

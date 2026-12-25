@@ -1,4 +1,5 @@
 // weapons.js: firing, projectiles in flight, hits, armour, explosions, mines.
+import { EXTRA } from './maps.js';
 import { WPN } from './defs.js';
 import { clamp, lerp, wrap } from './rigmath.js';
 import { fireRay, shieldT, shieldHit, blastThrough, met } from './rays.js';
@@ -103,7 +104,7 @@ export class Arsenal {
         case 'torp': { const t = p.tgt && p.tgt.alive ? p.tgt.pos : p.at, dx = t.x - a.x, dz = t.z - a.z, L = Math.hypot(dx, dz) || 1, y = Math.atan2(v.x, v.z), w = clamp(wrap(Math.atan2(dx, dz) - y), -(p.tgt && p.tgt.def && p.tgt.def.ship === 'boat' ? .13 : .35) * dt, (p.tgt && p.tgt.def && p.tgt.def.ship === 'boat' ? .13 : .35) * dt), s = Math.min(p.d.speed, Math.hypot(v.x, v.z) + 9 * dt); v.x = Math.sin(y + w) * s; v.z = Math.cos(y + w) * s; a.x += v.x * dt; a.z += v.z * dt; war.fx.wake?.('t' + p.id, V(a.x, 0, a.z), V(v.x / s, 0, v.z / s), s, .5); const h = this.sweep(p.o.x, -.5, p.o.z, a.x, -.5, a.z, p.u, .4); if (h && h.u !== p.u && p.t > 1.2) { this.damage(h.u, { dmg: p.d.dmg * (.8 + war.rnd() * .4), pen: p.d.pen, by: p.u, w: p.d, face: 'side', at: V(h.x, 0, h.z), dir: V(v.x / s, 0, v.z / s) }); this.explode(V(h.x, 0, h.z), p.d, p.u, h.u, 'water'); dead = true; } else if (W.depth(a.x, a.z) < 1.4) { this.explode(V(a.x, 0, a.z), p.d, p.u, null, 'water'); dead = true; } break; }
         case 'nade': { v.y -= G * dt; const g = W.ground(a.x, a.z, a.y); a.x += v.x * dt; a.y += v.y * dt; a.z += v.z * dt; if (!p.still) { const L = Math.hypot(v.x, v.y, v.z) || 1, h = W.ray(p.o.x, p.o.y, p.o.z, v.x / L, v.y / L, v.z / L, L * dt + .05); if (h && h.kind !== 'water') { a.x = h.x + h.nx * .06; a.y = h.y + h.ny * .06; a.z = h.z + h.nz * .06; const q = v.x * h.nx + v.y * h.ny + v.z * h.nz; v.x = (v.x - 1.35 * q * h.nx) * .5; v.y = (v.y - 1.35 * q * h.ny) * .42; v.z = (v.z - 1.35 * q * h.nz) * .5; if (L > 2) war.audio.play('grenade_bounce', a, { vol: .6 }); if (L < 1) p.still = 1; } else if (a.y < g + .04) { a.y = g + .04; v.y = Math.abs(v.y) * .3; v.x *= .55; v.z *= .55; } } else { v.x = v.y = v.z = 0; } if (!p.warned && p.t > .55) { p.warned = 1; war.warn({ at: a, d: p.d, team: p.team, nade: 1 }); } if (p.t > p.fuse) { this.boom(p, V(a.x, a.y + .15, a.z)); dead = true; } break; }
       }
-      if (dead) { p.trail?.stop(); war.view?.dropShot(p); S.splice(i, 1); } else if (Math.abs(a.x) > 1700 || Math.abs(a.z) > 1700) { p.t = 1e9; }
+      if (dead) { p.trail?.stop(); war.view?.dropShot(p); S.splice(i, 1); } else if (Math.abs(a.x) > 1700 + EXTRA || Math.abs(a.z) > 1700 + EXTRA) { p.t = 1e9; }
     }
     this.stepMines();
   }

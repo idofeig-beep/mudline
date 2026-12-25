@@ -1,5 +1,6 @@
 // aircraft.js: helicopters (hover, pop-up attacks, landings), jets (banked turns, gun runs, bombs, dogfights),
 // the loitering drone and the small kamikaze drone. Shot-down aircraft keep falling until they hit the ground.
+import { EXTRA } from './maps.js';
 import { Unit, angTo, an } from './unit.js';
 import { clamp, wrap, damp, lerp, noise1 } from './rigmath.js';
 import { heliPilot, heliGuns, jetPilot, jetGuns, fpvPilot } from './pilot.js';
@@ -59,7 +60,7 @@ export class Heli extends Flyer {
     for (const w of this.w) { if (!this.ready(w)) continue; const id = w.id; if (d > w.def.range || d < (w.def.min || 0)) continue; if (id === 'hellfire') { if (this.phase !== 'fire' || Math.abs(a) > .45 || t.def.kind === 'man' && !(this.w[1].def.pen) || t.def.kind === 'air' || t.def.kind === 'man') continue; if (now < (this.hfT || 0)) continue; this.hfT = now + 1.6; } else if (id === 'hydra') { if (Math.abs(a) > .09 || t.def.kind === 'air' || d < 55 || this.phase !== 'run' && this.phase !== 'fire') continue; } else { if (!aligned) continue; if (id === 'chain30' && t.def.arm[1] > 13) continue; if (id === 'minigun' && !(t.def.arm[1] < 1.6)) continue; }
       const at = t.aimPoint({}), T = w.def.type === 'missile' ? 0 : d / w.def.speed; at.x += t.vel.x * T; at.z += t.vel.z * T; at.y += (t.vel.y || 0) * T + (id === 'hydra' ? -.5 : 0); const m = this.muzzle(id); if (war.world.los(m.x, m.y, m.z, at.x, at.y, at.z) < .15) { w.next = now + .3; continue; } if (war.arsenal.blocked(this, m.x, m.y, m.z, at.x, at.y, at.z, 2.5)) { w.next = now + .4; continue; } war.arsenal.shoot(this, w, m, at, (w.def.err || .01) * (1 + this.speed * .005), t); this.spent(w); this.view?.shot(id); this.fired = (this.fired || 0) + 1; this.status = id === 'hellfire' ? 'Guiding a missile' : id === 'hydra' ? 'Firing rockets' : 'Firing the gun'; }
   }
-  move(x, z, v, alt) { this.want.x = clamp(x, -840, 840); this.want.z = clamp(z, -840, 840); this.want.v = v; if (alt !== undefined) this.altWant = alt; }
+  move(x, z, v, alt) { this.want.x = clamp(x, -840 - EXTRA, 840 + EXTRA); this.want.z = clamp(z, -840 - EXTRA, 840 + EXTRA); this.want.v = v; if (alt !== undefined) this.altWant = alt; }
   think() {
     const war = this.war, now = war.time, p = this.pos, D = this.def, r = war.rnd, M = this.mind(); if (this.spool < .8) { this.status = 'Starting the engines'; return; } this.settle = 0; this.hold = false; this.face = null;
     // missile inbound or taking hits: break away low
