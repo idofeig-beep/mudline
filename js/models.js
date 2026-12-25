@@ -30,7 +30,7 @@ export async function loadTexture(name, srgb, repeat) {
 }
 
 // -> {name, head, geo:{position,normal,uv,aCol,aMat,skinIndex,skinWeight}, index:Uint32Array, lods:[[start,count]..], tex:{map,nrm,orm,..}, meta}
-const REV = { citadel: '?2' }; // count up when a model file changes together with the code that moves it
+const REV = { citadel: '?3' }; // count up when a model file changes together with the code that moves it
 export function loadBin(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
     await MeshoptDecoder.ready;
