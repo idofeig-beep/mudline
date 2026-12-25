@@ -9,6 +9,7 @@ import { createWar } from './war.js';
 import { createUI } from './ui.js';
 import { turn } from './work.js';
 import { createBeacons } from './beacon.js';
+import { createUnder } from './under.js';
 import { createDayNight } from './daynight.js';
 import { MAP } from './maps.js';
 
@@ -48,7 +49,7 @@ async function start() {
   R.dn = createDayNight(R); const audio = createAudio({ R, world });
   const fx = createFx({ R, world, audio });
   const cam = createCam({ R, world, dom: canvas });
-  world.link({ fx, audio, cam });
+  world.link({ fx, audio, cam }); const under = createUnder({ R, world, audio, cam });
   const war = await createWar({ R, world, fx, audio, cam, onProgress: (p, t) => bar(.7 + p * .18, t === 'Ready' ? '' : t) });
   mark('war done'); bar(.88, 'Preparing graphics'); await paint(); R.onWarm = k => bar(.88 + .1 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
@@ -64,7 +65,7 @@ async function start() {
     audio.setTimeScale(time.scale); L();
     const late = cam.late; if (!late) cam.update(dt); L('cam');
     if (sdt > 0) war.update(sdt); if (late) cam.update(dt); cam.rig?.post(dt); L('war');
-    R.dn.update(sdt); world.update(sdt, R.camera); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
+    R.dn.update(sdt); world.update(sdt, R.camera); under.step(dt); L('world'); fx.update(sdt, R.camera); L('fx'); audio.update?.(dt, R.camera); L('audio');
     ui.update(dt); L('ui');
   };
   step.lap = lap; core.step = step; core.shown = () => shown;

@@ -65,7 +65,7 @@ export function createLobby(o) {
     if (!p) return; switch (d.t) {
       case 'side': sit(p, d.team); break; case 'name': p.name = clean(d.name) || 'Player'; tell(); break;
       case 'ready': if (!live) break; if (!rec) { p.early = l; break; } p.ready = 1; p.eye = { x: 0, y: 60, z: 0 }; rec.eyes.length = 0; for (const q of players) if (q.eye && q.line) rec.eyes.push(q.eye); l.send(JSON.stringify({ t: 'world', w: rec.world() })); to(l, light()); to(l, { t: 'time', k: time.target }); rec.fresh(); feed(`${esc(p.name)} joins the battle`); names(); break;
-      case 'eye': if (p.eye) { p.eye.x = +d.x || 0; p.eye.y = +d.y || 0; p.eye.z = +d.z || 0; } break;
+      case 'bye': l.close(); break; case 'eye': if (p.eye) { p.eye.x = +d.x || 0; p.eye.y = +d.y || 0; p.eye.z = +d.z || 0; } break;
       case 'cmd': if (live && p.ready) o.act(p, d.fn, Array.isArray(d.a) ? d.a : [], d.sel, d.team); break; case 'take': if (live) grab(p, d.id); break; case 'fly': if (p.unit?.pilot && p.unit.alive) wish(p, d.p); break; }
   }
   /** a friend is gone. His army is not: an AI goes on with it */
@@ -109,7 +109,7 @@ export function createLobby(o) {
     switch (d.t) { case 'no': err = d.why; leave(true); break;
       case 'lobby': { busy = ''; const was = live; players = d.players; set = d.set; me = players.find(p => p.id === key) || null; if (d.note === 'full') err = 'The battle is full. You are in when the next one starts.'; if (was && !d.live && !hurry) { live = false; end(); o.halt(); o.page('pNet', true); } live = d.live; draw(); names(); break; }
       case 'go': err = ''; live = true; set = d.set; players = d.players; me = { ...(players.find(p => p.id === key) || {}), w: d.w, team: d.team }; if (set.map !== MAP.id) return travel(); begin(me); break;
-      case 'world': rep?.world(d.w); break; case 'broken': rep?.broken(d.broken); break; case 'say': say(d.m); break; case 'time': time.target = d.k; o.clock(d.k); break; case 'drop': o.ctl.drop(); break; case 'feed': feed(d.h); break;
+      case 'bye': if (!hurry) lost('The host has left'); break; case 'world': rep?.world(d.w); break; case 'broken': rep?.broken(d.broken); break; case 'say': say(d.m); break; case 'time': time.target = d.k; o.clock(d.k); break; case 'drop': o.ctl.drop(); break; case 'feed': feed(d.h); break;
       case 'light': if (dnOwn === null) dnOwn = R.dn.len; if (d.dn) R.dn.set(d.dn[0]).then?.(() => { if (Math.abs(R.dn.t - d.dn[1]) > .012) R.dn.seek(d.dn[1]); if ((R.dn.storm > .4) !== !!d.dn[2]) R.dn.rain(d.dn[2]); }); else { const f = () => o.setLook(d.look, true); R.dn.on ? R.dn.set(0).then(f) : f(); } break; }
   }
   function lost(m) { if (role !== 'guest') return; const on = live; leave(true); err = m + '.'; o.menu(true); o.page('pNet', true); if (on) say(m); draw(); }
@@ -140,6 +140,7 @@ export function createLobby(o) {
     let g = null; try { g = JSON.parse(sessionStorage.getItem('mudline.net') || 'null'); sessionStorage.removeItem('mudline.net'); } catch { } if (g && Date.now() - g.at < 240000) { hurry = 0; if (g.role === 'host') { set = g.set; if (!await open(g)) return; live = true; set.hum = g.set.hum; tell(); await begin(me); setTimeout(() => { if (live) for (const p of players) if (p.off && p.w && war.game) war.game.takeOver(p.w, true); }, 60000); } else { o.page('pNet', true); await join(g.code, true); } return true; }
     const m = location.hash.match(/join=([A-Za-z0-9]{5})/); if (m) { code = m[1].toUpperCase(); o.page('pNet', true); draw(); if (store.get('name', '')) join(code); else { err = ''; $('nName')?.focus(); } return true; } return false;
   }
+  addEventListener('pagehide', () => { if (hurry) return; if (role === 'guest' && line) to(line, { t: 'bye' }); else if (role === 'host') all({ t: 'bye' }); });
   return { get on() { return !!role && !!live; }, get lobby() { return !!role; }, get host() { return role === 'host' && !!live; }, get guest() { return role === 'guest' && !!live; }, get kind() { return set?.kind; }, draw, cmd, fly, take: u => to(line, { t: 'take', id: u ? u.id : 0 }), update, tags, leave, arrive, get bots() { return seen?.b ? seen.b.split(',') : []; }, look() { if (role === 'host' && live) all(light()); }, time(k) { if (role === 'host' && live) all({ t: 'time', k }); }, say(p, m) { if (p.line) to(p.line, { t: 'say', m }); }, nameOf: w => players.find(p => p.w === w && !p.off)?.name || null,
     /** after the end: everybody back to the table, to switch sides or play again */
     again() { if (role === 'host') { live = false; for (const p of players) { p.ready = 0; p.eye = null; letGo(p); } players = players.filter(p => !p.off); end(); o.halt(); tell(); } o.menu(true); o.page('pNet', true); draw(); }, get rec() { return rec; }, get rep() { return rep; }, get players() { return players; }, launch, get code() { return code; }, get set() { return set; }, open, join, sit: t => role === 'host' ? sit(me, t) : to(line, { t: 'side', team: t }), retell: tell };
