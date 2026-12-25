@@ -30,10 +30,11 @@ export async function loadTexture(name, srgb, repeat) {
 }
 
 // -> {name, head, geo:{position,normal,uv,aCol,aMat,skinIndex,skinWeight}, index:Uint32Array, lods:[[start,count]..], tex:{map,nrm,orm,..}, meta}
+const REV = { citadel: '?2' }; // count up when a model file changes together with the code that moves it
 export function loadBin(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
     await MeshoptDecoder.ready;
-    const buf = await getBin(new URL(name + '.bin', ROOT).href), n = new DataView(buf).getUint32(0, true);
+    const buf = await getBin(new URL(name + '.bin' + (REV[name] || ''), ROOT).href), n = new DataView(buf).getUint32(0, true);
     const h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), base = 4 + n;
     const dec = (a, mode, Type) => {
       const out = new Uint8Array(a.count * a.size);
