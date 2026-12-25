@@ -1,6 +1,7 @@
 // future-views.js: how the near-future force moves and shines in the picture: legs that find their own footholds, pods that tilt,
 // beams from the real muzzle, a cloak. views.js calls this for units with `anim`.
 import * as T from 'three';
+import { createCitadelView } from './citadel-view.js';
 import { clamp, wrap, damp, lerp, smooth } from './rigmath.js';
 const m1 = new T.Matrix4(), m2 = new T.Matrix4(), m3 = new T.Matrix4(), inv = new T.Matrix4(), HM = new T.Matrix4(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), v5 = new T.Vector3(), q1 = new T.Quaternion(), e1 = new T.Euler(), one = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0), ZERO = new T.Matrix4().makeScale(0, 0, 0);
 const frame3 = (o, dir, pole, at) => { v4.copy(dir).normalize(); v5.copy(pole).addScaledVector(v4, -pole.dot(v4)); if (v5.lengthSq() < 1e-8) v5.set(0, 0, 1).addScaledVector(v4, -v4.z); v5.normalize(); return o.makeBasis(v4, v5, v3.crossVectors(v4, v5)).setPosition(at.x, at.y, at.z); };
@@ -58,12 +59,13 @@ export function createFutureViews({ war, world, fx, audio, cam }) {
       if (n && !w.ml && D < 260) w.ml = audio.loop('mend_loop', { pos: { ...u.pos }, vol: 0 }); if (w.ml) { if (n) { const q = u.links[0].u.pos; w.ml.move(q); w.ml.set(.5); } else { w.ml.stop(.3); w.ml = null; } }
       const l = u.lance; if (l) { const t = war.time - l.t, k = clamp(t / u.w[0].def.charge, 0, 1), m = muzz(w, 'lance'), a = { x: m.x, y: m.y, z: m.z }; if (!l.on) { fx.beam(u.id + 'g', a, { x: l.x, y: world.ground(l.x, l.z, l.y + 2) + .05, z: l.z }, { k: .10 + .16 * k, w: .5, tint: [1, .7, .45] }); fx.glint(a, k, 2.6); } } burning(w, dt, D, 'lance', { w: 3.6, hit: 2, vol: 1, pitch: .72, if: !!l?.on, key: u.id + 'L', k: 1.25 }); },
   };
+  const CV = createCitadelView({ war, world, fx, audio });
   return {
-    animate(w, dt) { A[w.d.anim](w, dt, false, war.alpha); },
-    frame(w, dt) { F[w.d.anim](w, dt, w.dist); },
+    animate(w, dt) { if (w.d.anim === 'citadel') return CV.animate(w, dt, false); A[w.d.anim](w, dt, false, war.alpha); },
+    frame(w, dt) { if (w.d.anim === 'citadel') return CV.frame(w, dt, w.dist); F[w.d.anim](w, dt, w.dist); },
     /** a dead walker sinks between its legs, the hover tank drops on its belly. true = still moving */
-    wreck(w, dt) { const u = w.u, k = w.d.anim; w.dt0 = (w.dt0 || 0) + dt; if (w.bl) { w.bl.stop(.1); w.bl = null; } if (w.ml) { w.ml.stop(.1); w.ml = null; } if (w.dt0 > 4 || k !== 'walk' && k !== 'hover') return false; const h = P(w, 'hull'), g = u.def.leg, lo = k === 'walk' ? -(g.y - g.h * .12) : -.62; w.fv = (w.fv || 0) - 9.8 * dt; w.hY = (w.hY ?? 0) + w.fv * dt; if (w.hY < lo) { if (w.fv < -2.5) { audio.play('metal_creak', w.g, { vol: 1 }); fx.dust({ ...w.g }, { x: 0, y: .7, z: 0 }, g ? g.h : 2, world.surface(w.g.x, w.g.z)); } w.hY = lo; w.fv = Math.abs(w.fv) > 2 ? -w.fv * .18 : 0; } const r = (u.id % 2 ? 1 : -1) * .16; w.hr = damp(w.hr || 0, r, 4, dt); w.hp = damp(w.hp || 0, .08, 4, dt); if (k === 'walk') A.walk(w, dt, true); else { h.y = w.hY; h.roll = w.hr * .6; h.pitch = w.hp; for (let i = 0; i < 4; i++) { const p = P(w, 'p' + i); p.roll = damp(p.roll, (i % 2 ? -1 : 1) * .2 * ((u.id + i) % 3), 4, dt); } } return true; },
-    dispose(w) { w.bl?.stop(.1); w.ml?.stop(.1); w.bl = w.ml = null; },
+    wreck(w, dt) { if (w.d.anim === 'citadel') return CV.wreck(w, dt); const u = w.u, k = w.d.anim; w.dt0 = (w.dt0 || 0) + dt; if (w.bl) { w.bl.stop(.1); w.bl = null; } if (w.ml) { w.ml.stop(.1); w.ml = null; } if (w.dt0 > 4 || k !== 'walk' && k !== 'hover') return false; const h = P(w, 'hull'), g = u.def.leg, lo = k === 'walk' ? -(g.y - g.h * .12) : -.62; w.fv = (w.fv || 0) - 9.8 * dt; w.hY = (w.hY ?? 0) + w.fv * dt; if (w.hY < lo) { if (w.fv < -2.5) { audio.play('metal_creak', w.g, { vol: 1 }); fx.dust({ ...w.g }, { x: 0, y: .7, z: 0 }, g ? g.h : 2, world.surface(w.g.x, w.g.z)); } w.hY = lo; w.fv = Math.abs(w.fv) > 2 ? -w.fv * .18 : 0; } const r = (u.id % 2 ? 1 : -1) * .16; w.hr = damp(w.hr || 0, r, 4, dt); w.hp = damp(w.hp || 0, .08, 4, dt); if (k === 'walk') A.walk(w, dt, true); else { h.y = w.hY; h.roll = w.hr * .6; h.pitch = w.hp; for (let i = 0; i < 4; i++) { const p = P(w, 'p' + i); p.roll = damp(p.roll, (i % 2 ? -1 : 1) * .2 * ((u.id + i) % 3), 4, dt); } } return true; },
+    dispose(w) { if (w.d.anim === 'citadel') return CV.dispose(w); w.bl?.stop(.1); w.ml?.stop(.1); w.bl = w.ml = null; },
     // ---------------------------------------------------------------- men
     man(w, dt) {
       const u = w.u, s = w.s, id = u.def.id;

@@ -47,6 +47,7 @@ export const VEH = {
   glider: { gain: 1.2, panel: .8, bands: [...sides('chevron', 2.5, 1.85, -.8, 1.0, .75, .5), ...sides('number', 1.35, 2.9, -.9, 1.2, .5, .5), mark('roundel', 'T', 0, 3.3, -1.5, .9, .9, .5), ring(2.35, .09, 1.6, 3, .9)], dirtH: 1.3, detailScale: .8 },
   juggernaut: { gain: 1.25, bands: [...sides('chevron', 1.75, 4.75, -.1, .9, .7, .5), mark('slab', 'F', 0, 5.0, 2.2, .7, .14, .6)], dirtH: 1.9, detailScale: .8 },
   manta: { gain: 1.2, bands: [mark('roundel', 'T', 0, 1.1, -1.6, 1.5, 1.5, .5), mark('slab', 'T', 3.0, .9, -2.2, .5, 1.8, .5), mark('slab', 'T', -3.0, .9, -2.2, .5, 1.8, .5), ...sides('number', 1.1, .2, 1.6, 1.7, .6, .8)], dirtH: -9, dirt: .3, detailScale: .8, detailAmp: .14 },
+  citadel: { gain: 1.5, bands: [...sides('chevron', 4.3, 15.9, 5.4, 2.6, 2, .8), ...sides('number', 4.3, 15.9, -9, 3.4, 1.6, .8), mark('tri', 'T', 0, 28.8, -9, 3, 2.8, 1), mark('slab', 'F', 0, 16.6, 7.4, 3.6, .5, .8)], dirtH: 7, detailScale: .35, panel: 1.6 },
   halo: { gain: 1.25, panel: 1.0, bands: [{ g: 1, c: [0, .2, 9.6], h: [1.3, 1.3, .16], r: [0, 0, 0] }, ...sides('number', 7.9, .2, 0, 2.2, .9, 1.2)], dirtH: -9, dirt: .5, detailScale: .5, detailAmp: .2 },
   fpv: { gain: 1.18, bands: [{ g: 1, c: [0, 0, .32], h: [.2, .2, .025], r: [0, 0, 0] }, { g: 0, c: [0, .05, -.1], h: [.6, .5, .035], r: [0, 0, 0] }], dirtH: -9, dirt: 0, detailScale: 6, detailAmp: .1 },
 };

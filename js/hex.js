@@ -3,7 +3,7 @@
 const cache = new Map();
 /** the panels of a shield. 'cap' = a curved wall before a walker (part of a sphere), 'arc' = the hand-held one (part of a tall drum) */
 export function hexWall(s) {
-  const key = s.kind + s.r + '/' + s.h + '/' + s.half; let W = cache.get(key); if (W) return W; const cap = s.kind === 'cap', r = s.r, a = cap ? 1.32 : .43, lean = .30 / r, cells = []; const e0 = .40, se = Math.sin(e0), ce = Math.cos(e0);
+  const key = s.kind + s.r + '/' + s.h + '/' + s.half; let W = cache.get(key); if (W) return W; const cap = s.kind === 'cap', r = s.r, a = cap ? 1.32 * Math.max(1, r / 15) : .43, lean = .30 / r, cells = []; const e0 = .40, se = Math.sin(e0), ce = Math.cos(e0);
   // flat sheet (u to the side, v up, metres) -> place in the world around a unit that looks along +z
   const at = cap ? (u, v) => { const h = Math.hypot(u, v) || 1e-6, t = h / r, S = Math.sin(t), C = Math.cos(t), ku = u / h * S, kv = v / h * S; return [ku * r, (C * se + kv * ce) * r, (C * ce - kv * se) * r]; }
     : (u, v) => { const q = u / r, y = v / s.h, k = r * (1 - lean * y * Math.abs(y)); return [Math.sin(q) * k, v, Math.cos(q) * k]; };
