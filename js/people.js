@@ -15,7 +15,7 @@ export const LOOKS = {
   antitank: { gear: [...BASE, 'rockets'], camo: 1, tint: [1, .9, .74], webbing: [1.05, .92, .66], weapon: 'rpg' },
   antiair: { gear: [...BASE, 'tube', 'nvg'], camo: 0, tint: [.9, .92, .7], webbing: [.8, .84, .62], weapon: 'stinger' },
   medic: { gear: [...BASE, 'pack', 'medic'], camo: 0, tint: [1.05, 1.02, .8], webbing: [.95, .9, .72], weapon: 'ak', h: .98 },
-  engineer: { gear: [...BASE, 'tools'], camo: 0, tint: [1.5, 1.22, .84], webbing: [1.25, 1, .68], weapon: 'ak', h: 1.01, w: 1.03 },
+  engineer: { gear: [...BASE, 'pack'], camo: 0, tint: [1.5, 1.22, .84], webbing: [1.25, 1, .68], weapon: 'ak', h: 1.01, w: 1.03 },
   mortar: { gear: [...BASE, 'bombs'], camo: 1, tint: [.9, .84, .7], webbing: [.9, .84, .62], weapon: 'ak' },
   // near future: own bodies and guns from fut_men.bin (own = with its texture sheet; dome and exo frame are plain and go over the ordinary uniform)
   lancer: { gear: ['lancer', 'jets', 'hands'], own: 1, camo: 0, tint: [1, 1, 1], webbing: [1, 1, 1], weapon: 'beam', h: 1.07, w: 1.05 },
