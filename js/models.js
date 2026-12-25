@@ -248,7 +248,7 @@ export function addHit(m, x, y, z, dx, dy, dz, r, kind) {
   const u = m.userData.u, n = u.uHitN.value; let i = n < MAX_HIT ? n : -1; if (i < 0) { let w = 1e9; for (let k = 0; k < MAX_HIT; k++) { const v = u.uHitD.value[k].w % 10 * 40 + u.uHit.value[k].w * 200 + ((k - (u.next || 0) + MAX_HIT) % MAX_HIT) * 3; if (v < w) { w = v; i = k; } } u.next = i + 1; }
   u.uHit.value[i].set(x, y, z, r); u.uHitD.value[i].set(dx, dy, dz, kind); u.uHitN.value = Math.max(n, i + 1); return i;
 }
-function patch(s) {
+export function patch(s) {
   Object.assign(s.uniforms, this.userData.u);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=aCol; vMat=aMat; vObj=position; vObjN=normal; transformed+=aTrk.xyz*.2*(aTrk.w>0.?uScroll.x:uScroll.y);');

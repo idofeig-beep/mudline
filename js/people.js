@@ -94,7 +94,7 @@ export class Soldier {
     const a = this.anim, M = this.mesh.skeleton.boneMatrices, o = this.K.rig.n * 16; a.write(M); if (this.wmesh && !this.dropped) { _q.fromArray(a.wQ); this.wmesh.matrix.compose(_p.fromArray(a.wPos), _q, this.short ? _z.set(1, this.short, 1) : _s); }
     if (this.weapon === this.look.weapon && !this.dropped && this.wmesh) this.wmesh.matrix.toArray(M, o); else for (let i = 0; i < 16; i++) M[o + i] = i === 15 ? 1 : 0;
     if (this.look.own === 'med') this.gear(M, o + 16, x, y, z, yaw); if (this.cord) this.bend();
-    this.mesh.skeleton.boneTexture.needsUpdate = true; this.move(x, y, z, yaw);
+    this.mesh.skeleton.boneTexture.needsUpdate = true; if (this.row !== undefined) this.many.bones(this, this.K.rig.n + 3); this.move(x, y, z, yaw);
   }
 }
 const _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _v = new T.Vector3(), _z = new T.Vector3(), _y = new T.Vector3(0, 1, 0), _m = new T.Matrix4(), _n = new T.Matrix4(), BACK = new T.Matrix4().compose(new T.Vector3(0, .52, -.072), new T.Quaternion().setFromEuler(new T.Euler(-.06, Math.PI, 0)), new T.Vector3(.94, .94, .94));
