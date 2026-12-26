@@ -5,7 +5,7 @@ import { layoutCity, propsCity } from './city-life.js';
 import { streetSolids } from './city-lines.js';
 
 export const CITY = {
-  id: 'city', name: 'Ruin City', dir: 'city', text: 'A shattered harbour town. Street fights, tall towers, three bridges and a river for ships.', load: 'Loading the city',
+  id: 'city', hidden: 1, name: 'Ruin City', dir: 'city', text: 'A shattered harbour town. Street fights, tall towers, three bridges and a river for ships.', load: 'Loading the city',
   own: ['ground_c.webp', 'ground_n.webp', 'build_c.webp', 'build_n.webp', 'height.bin', 'map.json', 'mask_a.png', 'mask_b.png', 'models.bin', 'models.json', 'mod_c.webp', 'mod_n.webp'],
   outposts: FLAGS, homes: { 1: ['park', 'harbour'], 2: ['park', 'harbour', 'works'], 3: ['works', 'estate', 'harbour', 'park'] }, hq: { x: 70, z: -190, hp: 9000 }, start: [-150, 330, 96], shore: ['harbour'], quays: [], piers: [], strict: true, rough: .10, rockAs: 'concrete',
   build: { city: { fh: 3, floors: 1, th: .3, hp: 500, mat: 'plaster', open: [[], [], [], []], w: 10, d: 10 } },

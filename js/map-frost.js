@@ -130,6 +130,8 @@ export const FROST = {
       radome: (B, p, l) => { const R0 = 5.4, n = l ? 12 : 22, m = l ? 7 : 12, P = (i, j) => { const v = -.36 + (1.5708 + .36) * j / m, a = (i + (j % 2) * .5) / n * 6.2832; return [p.x + Math.cos(a) * Math.cos(v) * R0, p.y + 4.4 + Math.sin(v) * R0, p.z + Math.sin(a) * Math.cos(v) * R0]; }; B.tint = [.62, .63, .62]; B.tube([p.x, p.y - 1, p.z], [p.x, p.y + 2.7, p.z], 5.0, 5.0, L.concrete, l ? 12 : 24); B.gloss = .3; const o0 = B.dirt; B.dirt = 0; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const o = j % 2, a = P(i, j), b = P(i + 1, j), c = P(i + o, j + 1), d = P(i + o + 1, j + 1), t = 1.8 + .1 * (((i * 7 + j * 13) % 5) / 5); B.tint = [t * .74, t * .86, t * 1.04]; B.tri(b, a, c, L.floor); B.tri(b, c, d, L.floor); } B.gloss = 0; B.dirt = o0; },
       drift: (B, p, l) => { // a wall of cut snow blocks
         const c = Math.cos(p.yaw), s = Math.sin(p.yaw); B.tint = [1.75, 1.82, 1.94]; const n = l ? 1 : 4; for (let j = 0; j < (l ? 1 : 3); j++) for (let i = 0; i < n; i++) { const w = 4.4 / n, u = l ? 0 : (i - 1.5) * w + (j % 2 ? w * .4 : 0); B.box(p.x + u * c, p.y + (l ? .5 : .14 + j * .38), p.z - u * s, w / 2 - .02, l ? .6 : .19, .42, p.yaw + (l ? 0 : Math.sin(i * 7 + j * 3 + p.id) * .04), L.plaster, { uv: [i * 1.3, j] }); } } }); void THREE; void kit; void map;
+    // the random rust of small things would cover a whole ship: these keep their paint
+    for (const k of ['cargo', 'tug', 'trawler2', 'lighthouse', 'bigdish', 'dc3', 'tu95', 'digger', 'loader', 'snowmobile', 'silos', 'icebreaker', 'radome']) { const f = DRAW[k]; DRAW[k] = (B, p, l, r) => { B.dirt = Math.min(B.dirt, .16); f(B, p, l, r); }; }
   },
 
   // ------------------------------------------------------------------ where everything stands

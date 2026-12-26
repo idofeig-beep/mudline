@@ -4,7 +4,8 @@ import { BIGSWAMP } from './map-bigswamp.js';
 import { CANYON } from './map-canyon.js';
 import { FROST } from './map-frost.js';
 import { CITY } from './map-city.js';
-export const MAPS = { swamp: SWAMP, bigswamp: BIGSWAMP, frost: FROST, canyon: CANYON, city: CITY }, MAPLIST = [SWAMP, BIGSWAMP, FROST, CANYON, CITY].filter(m => !m.hidden);
+import { ISLE } from './map-isle.js';
+export const MAPS = { swamp: SWAMP, bigswamp: BIGSWAMP, frost: FROST, isle: ISLE, canyon: CANYON, city: CITY }, MAPLIST = [SWAMP, BIGSWAMP, FROST, ISLE, CANYON, CITY].filter(m => !m.hidden);
 const ask = () => { try { const u = new URLSearchParams(location.search || '').get('map'); if (u) return u; } catch {} try { const s = sessionStorage.getItem('mudline.map'); if (s) return s; } catch {} try { const l = localStorage.getItem('mudline.map'); if (l) return l; } catch {} try { const m = document.cookie.match(/(?:^|; )mudline=([^;]*)/); if (m) return JSON.parse(decodeURIComponent(m[1])).map; } catch {} return null; };
 /** the map this page was opened with. Another one is chosen by storing its name and loading the page again */
 export const MAP = MAPS[globalThis.MUDMAP || ask()] || SWAMP;
@@ -12,4 +13,4 @@ export const MAP = MAPS[globalThis.MUDMAP || ask()] || SWAMP;
 export const SIZE = MAP.size || 2048, EXTRA = (SIZE - 2048) / 2;
 const own = new Set(MAP.own || []);
 /** address of a file in assets/world, or of this map's own version of it */
-export const asset = f => new URL(`../assets/${own.has(f) ? MAP.dir : 'world'}/${f}`, import.meta.url).href;
+export const asset = f => new URL(`../assets/${own.has(f) ? MAP.dir : MAP.from?.[f] || 'world'}/${f}`, import.meta.url).href;
