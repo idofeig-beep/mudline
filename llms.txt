@@ -1,0 +1,30 @@
+# Mudline
+
+> Mudline is a free, realistic 3D war game that runs in your browser. Command soldiers, tanks, jets, ships and alien walkers, or take control of any unit yourself. No download, no account.
+
+- Play: https://mudline.net/
+- About, modes, maps and units: https://mudline.net/about
+
+## Facts
+
+- Price: free, no account, no download
+- Platforms: any browser with WebGL 2 on PC, Mac, iPhone and Android
+- Players: 1 to 6, alone, together or against each other over a link
+- Modes: Conquest (take all flags), Last Stand (protect the headquarters against waves), Sandbox (place any unit)
+- Maps: Great Swamp, Frozen Coast, Orme Island
+- Units: 68, in 8 groups: Infantry, Armor, Support, Air, Future, Naval, Aliens, Wasteland
+
+## Questions
+
+**Is Mudline free?** Yes. The whole game is free. There is nothing to buy and no account to make.
+
+**Do I have to download anything?** No. Mudline runs in the browser. Open mudline.net and press New game.
+
+**Can I play Mudline with friends?** Yes. Choose Play with friends, open a lobby and send the link. Up to 6 people can play together or against each other.
+
+**Does Mudline work on phones?** Yes, on iPhone and Android, upright or sideways. It looks and runs best on a PC or Mac.
+
+**What do I need to run it?** A browser with WebGL 2, such as Chrome, Edge, Safari or Firefox. A computer with its own graphics card can use the higher graphics levels.
+
+**Can I control a single soldier or tank?** Yes. Click any of your units and take control of it: soldiers, tanks, helicopters, jets, ships, drones and walkers.
+

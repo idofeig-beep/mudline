@@ -1,0 +1,25 @@
+{
+ "name": "Mudline",
+ "short_name": "Mudline",
+ "description": "Mudline is a free, realistic 3D war game that runs in your browser. Command soldiers, tanks, jets, ships and alien walkers, or take control of any unit yourself. No download, no account.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "background_color": "#1b1813",
+ "theme_color": "#1b1813",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "assets/web/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/web/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
