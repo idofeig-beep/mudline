@@ -57,7 +57,6 @@ class Brawler extends manned(Walker) {
   }
 }
 export class Hulk extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind === 'man' ? 80 : 130, .6); } }
-export class Tick extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind === 'man' ? 110 : 170, .5); } }
 
 // ================================================================================================ the giant
 /** the longest gun there is. Once it has begun to charge it goes on charging, whatever happens around it, and then it fires */
@@ -92,4 +91,4 @@ export class Vulture extends Heli {
     const a = Math.atan2(p.x - c.x, p.z - c.z), far = c.d > R * 1.7, b = a + (far ? 0 : this.orb * .34); this.move(c.x + Math.sin(b) * R, c.z + Math.cos(b) * R, far ? D.spd * .95 : 13, D.alt * (c.u.def.kind === 'man' ? .8 : 1)); if (far) this.status = 'Closing in'; else if (!/^Firing/.test(this.status) || !this.target) this.status = this.target ? 'Hunting it down' : 'Searching for targets';
   }
 }
-export const WASTE = { purger: Man, warden: Man, hulk: Hulk, outrider: Wheels, tick: Tick, corroder: Corroder, hailstorm: Hailstorm, vulture: Vulture, crusher: Wheels, doomsday: Doomsday };
+export const WASTE = { purger: Man, warden: Man, hulk: Hulk, outrider: Wheels, corroder: Corroder, hailstorm: Hailstorm, vulture: Vulture, crusher: Wheels, doomsday: Doomsday };
