@@ -58,7 +58,7 @@ export function record({ war, world, extra, send, mine }) {
 }
 
 // ================================================================== everybody else
-export function replay({ war, world, onExtra, mine }) {
+export function replay({ war, world, onExtra, mine, still }) { // still: only the picture and the sound, no messages
   const fx = war.fx, audio = war.audio, cam = war.cam, A = war.arsenal, units = new Map(), Z = new Map(), queue = [], T = [], hands = new Map(), shots = new Map(), mines = new Map(), arrows = new Map(), late = new Map(), root = {}; let words = new Words(), merge = new Merge(), cur = null, phase = 0, ready = false, GZ = [], pad = 2, dry = 2;
   const LS = lists(world), haz = world.onHazard; world.onHazard = null;
   const un = { unit: id => units.get(id) || { late: late.get(id) || late.set(id, []).get(id) }, ref: (k, i) => LS[k]?.[i] || null }, evs = { unit: id => ({ $u: id }), ref: (k, i) => ({ $r: LS[k]?.[i] || null }) }, own = v => v && typeof v === 'object' ? '$u' in v ? units.get(v.$u) || null : '$r' in v ? v.$r : Array.isArray(v) ? v.map(own) : (() => { for (const k in v) if (v[k] && typeof v[k] === 'object') v[k] = own(v[k]); return v; })() : v, N = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 2, 6: 2, 7: 3, 8: 10, 9: 1, 10: 2, 11: 1, 12: 2, 13: 8, 14: 4, 15: 1, 16: 4 };
@@ -89,7 +89,7 @@ export function replay({ war, world, onExtra, mine }) {
     for (const [k, a] of L) try { const v = own(a); switch (k) {
       case EV.fx: { if (quick) break; const r = fx[v[0]]?.(...v[2]); if (v[1] && r) hands.set(v[1], r); break; } case EV.hand: { const h = hands.get(v[0]); h?.[v[1]]?.(...v[2]); if (v[1] === 'stop') hands.delete(v[0]); break; }
       case EV.snd: if (!quick) { const o = v[2] || undefined, m = mine(); if (o && m && o.id === m.id) o.own = true; audio.play(v[0], v[1], o); } break; case EV.map: dice(v[1], () => world[v[0]](...v[2])); break; case EV.shake: if (!quick) cam?.shake?.(v[0], v[1]); break;
-      case EV.emit: if (!quick || v[0] === 'over') war.emit(v[0], v[1]); break; case EV.view: { const w = v[0]?.view; w?.[v[1]]?.(...v[2]); break; }
+      case EV.emit: if (still) break; if (!quick || v[0] === 'over') war.emit(v[0], v[1]); break; case EV.view: { const w = v[0]?.view; w?.[v[1]]?.(...v[2]); break; }
       case EV.shot: { const p = { id: v[0], net: v[0], type: v[1], view: v[2], scale: v[3], d: v[5] || { cal: v[6] }, p: v[7], v: v[8], team: v[9], t: 0, k: 0 }; if (v[4]) p.trail = fx.trail(v[4]); shots.set(v[0], p); A.shots.push(p); war.view?.addShot(p); break; } case EV.shotEnd: { const p = shots.get(v[0]); if (!p) break; shots.delete(v[0]); p.trail?.stop(); war.view?.dropShot(p); const i = A.shots.indexOf(p); if (i >= 0) A.shots.splice(i, 1); break; }
       case EV.mine: { const m = { ...v[1] }; mines.set(v[0], m); A.mines.push(m); war.view?.addMine(m); break; } case EV.mineEnd: { const m = mines.get(v[0]); if (!m) break; mines.delete(v[0]); war.view?.dropMine(m); A.mines.splice(A.mines.indexOf(m), 1); break; }
       case EV.bridge: v[0]?.repair?.(v[1]); break; case EV.arrow: { const q = { x: v[1].x, y: v[1].y, z: v[1].z, vx: v[2].x, vy: v[2].y, vz: v[2].z, kind: v[3], fire: v[4], big: v[5], stone: v[6], id: v[7], t: 0 }; arrows.set(v[0], q); war.arrows.push(q); break; }

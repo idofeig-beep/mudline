@@ -85,7 +85,7 @@ async function start() {
   let last = performance.now(); const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
   const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; const w0 = performance.now(); R.crowd += (Math.max(war.busy || 0, R.strain) - R.crowd) * Math.min(1, dt * .7); step(dt); const d0 = performance.now(); draw(dt); shown = performance.now(); R.drawMs = shown - d0; R.workMs += (shown - w0 - R.workMs) * .06; };
   requestAnimationFrame(loop);
-  window.MUDLINE = { R, world, war, fx, cam, audio, time };
+  window.MUDLINE = { R, world, war, fx, cam, audio, time, ui };
   if (location.hash === '#perf') { await core.rest; perf(R, ui, step, draw); }
 }
 // Developer read-out: open the page with #perf to run battles and measure real frame cost (works in a background tab too).
