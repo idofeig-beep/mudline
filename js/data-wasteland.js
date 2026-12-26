@@ -5,7 +5,7 @@ const a = o => ({ rate: .3, burst: [1, 1], pause: [1, 1], mag: 9, reload: 0, fx:
 export const WEAP = {
   acidr: a({ type: 'shell', hand: 1, dmg: 27, pen: 4.2, acid: 5, blob: .055, blast: [1.1, 12], power: .1, rate: .15, burst: [3, 5], pause: [.7, 1.2], mag: 30, reload: 2.6, range: 240, best: 120, err: .0105, speed: 230, snd: 'acid_rifle', cal: 14, noise: 210, sup: 1.4 }),
   acidl: a({ type: 'shell', hand: 1, dmg: 120, pen: 22, acid: 26, blob: .13, blast: [3.4, 62], power: 1.1, rate: .75, burst: [1, 2], pause: [2.3, 3.4], mag: 6, reload: 4.2, range: 300, best: 170, err: .0085, speed: 150, snd: 'acid_launch', cal: 40, prox: 3 }),
-  hulkgun: a({ type: 'shell', dmg: 175, pen: 36, acid: 26, blob: .13, blast: [3.6, 70], power: 1.6, rate: .34, burst: [4, 6], pause: [1.1, 1.9], mag: 80, reload: 5, range: 360, best: 240, err: .007, speed: 330, snd: 'hulk_fire', noise: 520, sup: 2.6, cal: 58, air: .8, prox: 2 }),
+  hulkgun: a({ type: 'shell', dmg: 125, pen: 36, acid: 20, blob: .13, blast: [3.6, 50], power: 1.6, rate: .38, burst: [4, 6], pause: [1.25, 2.1], mag: 80, reload: 5, range: 360, best: 240, err: .007, speed: 330, snd: 'hulk_fire', noise: 520, sup: 2.6, cal: 58, air: .8, prox: 2 }),
   aciac: a({ type: 'shell', dmg: 92, pen: 30, acid: 16, blob: .10, blast: [2.6, 42], power: 1, rate: .14, burst: [6, 10], pause: [1, 1.9], mag: 160, reload: 6, range: 430, best: 280, err: .0065, speed: 430, snd: 'acid_auto', cal: 34, air: .9, prox: 2.4 }),
   // one long beam instead of shells: hotter and faster the longer it stays on the same spot
   acbeam: a({ type: 'burn', dmg: 360, pen: 62, acid: 30, burn: 2.3, cool: 2.7, rate: 1, mag: 1, range: 430, best: 320, err: 0, speed: 9e3, snd: 'beam_acid_on', cal: 9, noise: 620, sup: 3, air: .8 }),
@@ -19,7 +19,7 @@ export const WEAP = {
   acid150: a({ type: 'shell', dmg: 520, pen: 78, acid: 130, blob: .24, blast: [8, 185], power: 6, rate: .45, burst: [2, 2], pause: [6.4, 7.6], mag: 2, range: 620, best: 470, err: .0038, speed: 440, snd: 'acid_cannon', pitch: .86, vol: 1.15, cal: 150, noise: 800, sup: 3.4 }),
   acsub: a({ type: 'shell', dmg: 34, pen: 7, acid: 5, blob: .06, blast: [1.3, 15], power: .2, rate: .14, burst: [4, 8], pause: [.8, 1.6], mag: 200, reload: 5, range: 340, best: 220, err: .011, speed: 420, snd: 'acid_rifle', pitch: .82, cal: 20, noise: 340, air: 1, prox: 2 }),
   doomsub: a({ type: 'shell', dmg: 40, pen: 12, acid: 6, blob: .1, blast: [2.2, 18], power: .9, rate: .3, burst: [3, 5], pause: [1.2, 2], mag: 160, reload: 5, range: 420, best: 280, err: .008, speed: 420, snd: 'doom_sub', cal: 40, noise: 420, air: 1, airR: 400, airErr: 2.4, prox: 2 }),
-  crushsub: a({ type: 'shell', dmg: 42, pen: 10, acid: 7, blob: .07, blast: [1.6, 20], power: .3, rate: .12, burst: [6, 11], pause: [.7, 1.3], mag: 260, reload: 5, range: 360, best: 230, err: .010, speed: 420, snd: 'crush_sub', cal: 24, noise: 380, air: 1, prox: 2 }),
+  crushsub: a({ type: 'shell', dmg: 71, pen: 13, acid: 7, blob: .07, blast: [1.6, 32], power: .3, rate: .12, burst: [6, 11], pause: [.7, 1.3], mag: 260, reload: 5, range: 360, best: 230, err: .010, speed: 420, snd: 'crush_sub', cal: 24, noise: 380, air: 1, prox: 2 }),
   doom: a({ type: 'shell', dmg: 4200, pen: 220, acid: 900, blob: .80, gas: [20, 18], blast: [28, 1300], power: 26, charge: 3.4, csnd: 'doom_charge', cvol: 1.1, min: 45, pause: [7, 8.5], mag: 1, range: 1250, best: 900, err: .0045, speed: 420, snd: 'doom_fire', cal: 800, noise: 1500, sup: 5, arcs: 1 }),
 };
 const inf = o => ({ kind: 'man', hp: 100, arm: [0, 0, 0, 0], sight: 240, sig: 1, spd: 5, h: 1.8, value: 1, ...o });
@@ -28,7 +28,7 @@ export const DEF = {
   purger: inf({ w: ['acidr'], nades: 1, spd: 5, value: 2.2, tough: .62 }),
   warden: inf({ w: ['acidl'], nades: 1, spd: 4.4, value: 3.4, tough: .45, h: 1.9, sight: 300 }),
   // four and a half metres of armour plate on two legs
-  hulk: veh({ hp: 2300, arm: [40, 30, 20, 16], spd: 5.6, acc: 3.4, turn: 1.0, slew: 1.25, elev: [-.45, .85], w: ['hulkgun'], crewN: 1, value: 12, sig: 3, sight: 380, h: 5.6, size: [1.7, 1.7], radius: 2.8, anim: 'walk', sitSpd: .5, stepSnd: 'hulk_step', stepVol: 1, leg: { two: 1, y: 2.0, h: 3.5, sit: .4, a: [.8, .1], b: [1.48, .4], r: .5, stride: 4.6, step: .85, wade: 1.9 } }),
+  hulk: veh({ hp: 3000, arm: [40, 30, 20, 16], spd: 5.6, acc: 3.4, turn: 1.0, slew: 1.25, elev: [-.45, .85], w: ['hulkgun'], crewN: 1, value: 12, sig: 3, sight: 380, h: 5.6, size: [1.7, 1.7], radius: 2.8, anim: 'walk', sitSpd: .5, stepSnd: 'hulk_step', stepVol: 1, leg: { two: 1, y: 2.0, h: 3.5, sit: .4, a: [.8, .1], b: [1.48, .4], r: .5, stride: 4.6, step: .85, wade: 1.9 } }),
   outrider: veh({ hp: 1180, arm: [44, 26, 15, 12], spd: 19, acc: 3.4, turn: .8, w: ['aciac'], slew: 1.25, elev: [-.12, .95], crewN: 3, value: 6, smoke: 2, h: 2.7, size: [1.5, 4.1] }),
   corroder: veh({ hp: 1180, arm: [68, 26, 15, 12], spd: 11.5, acc: 2, turn: .62, w: ['acbeam', 'acmg'], slew: .8, elev: [-.13, .34], crewN: 4, value: 10.5, tank: 1, smoke: 2, h: 2.7, size: [2.3, 4.1], subs: [{ w: 1, p: 'top', on: 'turret', arc: 9, at: [-.78, 2.85, -.95] }] }),
   hailstorm: veh({ hp: 420, arm: [5, 4, 4, 3], spd: 15, acc: 2.2, turn: .6, w: ['hail'], slew: .9, elev: [.02, 1.05], crewN: 4, value: 9, aa: 1, sight: 460, smoke: 1, h: 3.4, size: [1.4, 4.7] }),
