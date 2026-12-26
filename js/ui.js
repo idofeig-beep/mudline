@@ -35,8 +35,8 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
     bub.classList.toggle('under', !!under); bub.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); bub.style.left = x + 'px'; bub.style.top = (under ? r.bottom + 14 : r.top - h - 14) + 'px'; bub.classList.add('on');
   }
   const unitHtml = u => `<img class="big" alt="" src="${thumbs[u.id] || 'data:,'}"><h3>${esc(u.name)}</h3><p>${esc(u.blurb)}</p><dl>${u.good?.length ? `<dt>Beats</dt><dd>${esc(u.good.join(', '))}</dd>` : ''}${u.bad?.length ? `<dt>Fears</dt><dd>${esc(u.bad.join(', '))}</dd>` : ''}</dl>`;
-  for (const [id, sel_] of [['bar', 'button[data-tip]'], ['teams', 'button'], ['tally', 'button'], ['bots', 'button'], ['orders', 'button[data-tip]']]) {
-    $(id).addEventListener('pointerover', e => { const b = e.target.closest(sel_); if (b) bubble(b, `<h3>${esc(b.dataset.tip)}${b.dataset.key ? `<kbd>${b.dataset.key}</kbd>` : ''}</h3>${b.dataset.note ? `<p>${b.dataset.note}</p>` : ''}`, id !== 'teams' && id !== 'bots' && id !== 'orders'); });
+  for (const [id, sel_] of [['bar', 'button[data-tip]'], ['teams', 'button'], ['tally', 'button'], ['orders', 'button[data-tip]']]) {
+    $(id).addEventListener('pointerover', e => { const b = e.target.closest(sel_); if (b) bubble(b, `<h3>${esc(b.dataset.tip)}${b.dataset.key ? `<kbd>${b.dataset.key}</kbd>` : ''}</h3>${b.dataset.note ? `<p>${b.dataset.note}</p>` : ''}`, id !== 'teams' && id !== 'orders'); });
     $(id).addEventListener('pointerleave', () => bubble(null));
   }
 
@@ -222,8 +222,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   $('bAgain').onclick = () => { if (net?.guest) return say('Only the host can restart'); if (net?.host) return net.launch(); if (play.game) return play.again(); if (!log.length && !chaos.list.length) return say('Place some units first'); const l = log.splice(0), bots = chaos.list; reset().then(() => { for (const t of bots) chaos.set(t, true); botMark(); }); const m = new Map(); for (const r of l) { if (!m.has(r.group)) m.set(r.group, []); queue.push({ id: r.id, team: r.team, x: r.x, z: r.z, yaw: r.yaw, y: r.y, g: m.get(r.group) }); } say('Battle restarted'); };
   let busy = null; // the map is put back as new (craters, houses, trees); units wait until that is done
   const chaos = createChaos({ war, world, place: q => queue.push({ ...q, bot: 1, y: D[q.id].cat === 'air' ? war.airY(q.id, q.x, q.z) : undefined, g: [] }), tell: (t, s) => feed(`${tm(t)} ${esc(s)}`) }), hasBot = t => net?.guest ? net.bots.includes(t) : chaos.has(t);
-  function botMark() { for (const b of $('teams').children) b.classList.toggle('bot', hasBot(b.dataset.t)); const b = $('bBot'), on = hasBot(team); b.classList.toggle('on', on); b.dataset.tip = on ? `Stop the AI of ${T[team].name}` : `Let an AI play ${T[team].name}`; }
-  $('bBot').onclick = () => { if (net?.guest) { bubble(null); return net.cmd('bot', [team]); } chaos.set(team, !chaos.has(team)); tick(2); say(chaos.has(team) ? `An AI plays ${T[team].name} now. It does whatever it wants` : `The AI of ${T[team].name} is gone. Its units stay`); botMark(); bubble(null); };
+  function botMark() { }
   function reset() { scenes.stop(); film.end(); chaos.clear(); botMark(); ctl?.drop(); play?.stop(); queue.length = 0; select(null); cam.follow(null); war.clear(); log.length = 0; const p = Promise.resolve(world.reset?.()).catch(e => console.warn(e)).then(() => { if (busy === p) busy = null; }); return busy = p; }
 
   /* ---- saving: the war is written down every few seconds, "Continue game" brings it back ---- */
@@ -235,7 +234,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
   const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && MAPS[s.m] && !MAPS[s.m].hidden && !s.g?.watch && (s.u.length || s.g || s.b?.length) ? s : null; } catch { return null; } };
   async function load(s) {
     await reset(); if (s.g) play.begin(s.g.kind, s.g, s.g); setLook(s.look || 'golden'); await war.preload([...new Set(s.u.map(u => u[0]))].filter(i => D[i]));
-    for (const t of s.b || []) if (T[t]) chaos.set(t, true); botMark(); for (const [id, tm, x, z, a, hp, cargo, own] of s.u) if (D[id] && T[tm]) queue.push({ id, team: tm, x, z, yaw: a, save: u => { u.hp = Math.max(1, u.maxHp * hp); if ('cargo' in u) u.cargo = cargo; if (own) u.own = own; } });
+    botMark(); for (const [id, tm, x, z, a, hp, cargo, own] of s.u) if (D[id] && T[tm]) queue.push({ id, team: tm, x, z, yaw: a, save: u => { u.hp = Math.max(1, u.maxHp * hp); if ('cargo' in u) u.cargo = cargo; if (own) u.own = own; } });
     s.o?.forEach((o, i) => { if (o && T[o]) world.outposts[i]?.setOwner(o, T[o].color); }); const c = s.c; if (c) cam.setPos(c[0], c[1], c[2], Math.atan2(c[3], c[5]), Math.asin(Math.max(-1, Math.min(1, c[4]))));
   }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); }); setInterval(() => { if (!B.contains('menu') && !paused) save(); }, 6000);

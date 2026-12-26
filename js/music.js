@@ -5,7 +5,7 @@ export function createMusic(audio) {
   let vol = .5, on = false, buf = null, loading = null, src = null, out = null, line = null, t0 = 0;
   const load = c => loading ||= fetch(new URL('../assets/snd/lobby.mp3', import.meta.url)).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)).then(b => { buf = b; }).catch(e => { loading = null; console.warn('music', e); });
   function start() {
-    const c = audio.ctx; if (!on || src || !c || c.state !== 'running') return; if (!buf) { load(c); return; }
+    const c = audio.ctx; if (!on || src || !c) return; if (!buf) { load(c); return; } if (c.state !== 'running') return;
     if (!out) { out = c.createGain(); out.gain.value = vol; out.connect(c.destination); } line = c.createGain(); line.connect(out); const t = t0 = c.currentTime + .03; line.gain.setValueAtTime(0, t); line.gain.linearRampToValueAtTime(1, t + FADE);
     src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LEN; src.connect(line); src.start(t, PAD);
   }

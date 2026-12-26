@@ -60,6 +60,8 @@ export function createNav(map, solids, world) {
   function build() { fields.clear(); fq.length = 0; markDecks(); for (let c = 0; c < N; c++) buildCell(c); buildShips(); for (const k of KINDS) { regOK[k] = false; stale[k] = false; } version++; }
   const stale = {}, now = () => performance.now(); let lastFlood = -1e9;
   /** call after terrain/solids changed inside a circle */
+  /** the same as build(), spread over many frames, so that a new game does not freeze the picture; everything is ready afterwards */
+  async function rebuild(nap) { fields.clear(); fq.length = 0; job = null; markDecks(); for (let c = 0; c < N; c++) { buildCell(c); if (!(c & 255)) await nap(); } buildShips(); await nap(); for (const k of KINDS) { job = null; for (const _ of flood(k, reg[k])) await nap(); regOK[k] = true; stale[k] = false; await nap(); } lastFlood = now(); version++; }
   function refresh(x, z, r) { let changed = false; for (let j = ci(z - r - 4); j <= ci(z + r + 4); j++) for (let i = ci(x - r - 4); i <= ci(x + r + 4); i++) { const c = j * NN + i; for (let q = 0; q < KINDS.length; q++) was[q] = cost[KINDS[q]][c] > 0; buildCell(c); for (let q = 0; q < KINDS.length; q++) { const k = KINDS[q], on = cost[k][c] > 0; if (on === was[q]) continue; changed = true; if (!regOK[k]) continue; stale[k] = true; const R = reg[k]; if (!on) R[c] = 0; else for (let d = 0; d < 4; d++) { const a = i + DI[d], b = j + DJ[d]; if (a >= 0 && b >= 0 && a < NN && b < NN && R[b * NN + a]) { R[c] = R[b * NN + a]; break; } } } } if (changed) version++; }
   const was = []; // regions stay in use while slightly out of date; one kind is flooded again at most every 3 s
   function regReady(k) { if (!regOK[k]) { regions(k); return; } }
@@ -131,7 +133,7 @@ export function createNav(map, solids, world) {
   }
   /** metres of deep water around a place (long ships need more than short ones) */
   const room = (x, z) => clear5[cell(x, z)] * NC;
-  return { room, onDeck, offDeck, tick, work, get waiting() { return fq.length; }, path, ok, nearest, region, build, refresh, bridgeChanged, cost, kinds: KINDS, cell, get version() { return version; }, get nodes() { return gen; } };
+  return { room, onDeck, offDeck, tick, work, get waiting() { return fq.length; }, path, ok, nearest, region, build, rebuild, refresh, bridgeChanged, cost, kinds: KINDS, cell, get version() { return version; }, get nodes() { return gen; } };
 }
 
 export function createCover(map, solids, nav) {

@@ -76,7 +76,7 @@ async function start() {
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
   // all the heavy work is done while the loading picture is up, so nothing stutters in the menu or in a battle
-  R.autoQuality = false; if (go) { audio.unlock(); ui.music.lobby(true); } // on the way to a new game: the track of the menu already plays
+  R.autoQuality = false; audio.unlock(); ui.music.lobby(true); // the track of the menu starts as soon as the browser allows it
   const id = R.gpu.name + '|2', was = store.get('fit', '').split('~'), known = auto && was[0] === id; if (R.gpu.soft && !froze) R.setQuality('low'); else if (known && !froze) { R.room = +was[2] || 1; R.setQuality(R.best = was[1]); R.resize(innerWidth, innerHeight); } /* first the right quality, then the shaders: they are built for it */ R.onWarm = k => bar(.88 + .07 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   await ui.cycle(); await world.vis.props.ruins(); await R.ready(); R.onWarm = null; endSheets(); mark('all shaders'); bar(.96, 'Bringing in the vehicles'); await Promise.race([war.view.all, new Promise(r => setTimeout(r, 12000))]); mark('vehicles');
   if (!froze && !R.gpu.soft) { const room = +store.get('room', 0);
@@ -87,6 +87,8 @@ async function start() {
   for (let i = 0; i < 3; i++) { step(1 / 60); draw(1 / 60); await paint(); } mark('first frame ' + R.quality); ui.optMarks(); bar(1, 'Ready'); clearTimeout(slow); bootDone(); core.done = true; mark('menu');
   if (froze && !R.gpu.soft) $('froze').hidden = false;
   if (!go) count('/mudline', 'Opened the game'); if (/^#(me|notme)$/.test(location.hash)) ui.say(mine ? 'Your own visits are not counted any more' : 'Your visits are counted');
+  if (audio.ctx && audio.ctx.state !== 'running') { // no browser lets a page make a sound before the first click: so that click opens the menu, and the music is there from its first moment
+    const t = $('lt'); t.textContent = 'Click to start'; t.classList.add('tap'); await new Promise(r => { let w = 0; const E = ['pointerdown', 'keydown'], f = () => { for (const e of E) removeEventListener(e, f); clearInterval(w); audio.unlock(); r(); }; for (const e of E) addEventListener(e, f); w = setInterval(() => { if (audio.ctx.state === "running") f(); }, 200); }); t.textContent = ''; }
   ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
   addEventListener('resize', () => R.resize(innerWidth, innerHeight));
   let last = performance.now(); const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
