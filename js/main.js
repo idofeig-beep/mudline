@@ -74,10 +74,10 @@ async function start() {
   step.lap = lap; core.step = step; core.shown = () => shown;
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
-  R.autoQuality = false; step(1 / 60); draw(1 / 60); mark('first frame'); await paint(); const room = +store.get('room', 0); ui.optMarks(); await ui.cycle(); bar(1, 'Ready');
+  R.autoQuality = false; step(1 / 60); draw(1 / 60); mark('first frame'); await paint(); const room = +store.get('room', 0); ui.optMarks(); bar(1, 'Ready'); mark('menu');
   // everything else happens behind the menu; whoever starts a battle before it is done waits for the rest (core.rest)
   let behind = true; core.rest = (async () => {
-    await world.vis.props.ruins(); await R.ready(); mark('all shaders'); if (!froze && !R.gpu.soft && wish) { if (room > 0 && !auto) { R.room = room; R.resize(innerWidth, innerHeight); } if (auto) { await R.autodetect(); store.set('room', R.room); R.autoQuality = true; } else if (wish !== 'low') R.setQuality(wish); ui.applyOwn(); } else ui.optMarks(); behind = false; bootDone(); core.done = true; ui.better(); mark('all done ' + R.quality);
+    await new Promise(r => setTimeout(r, 1300)); /* the menu opens first, undisturbed */ await ui.cycle(); await world.vis.props.ruins(); await R.ready(); mark('all shaders'); if (!froze && !R.gpu.soft && wish) { if (room > 0 && !auto) { R.room = room; R.resize(innerWidth, innerHeight); } if (auto) { await R.autodetect(); store.set('room', R.room); R.autoQuality = true; } else if (wish !== 'low') R.setQuality(wish); ui.applyOwn(); } else ui.optMarks(); behind = false; bootDone(); core.done = true; ui.better(); mark('all done ' + R.quality);
   })().catch(e => { behind = false; core.done = true; bootDone(); console.warn('rest', e); });
   if (froze && !R.gpu.soft) $('froze').hidden = false;
   ui.better(); ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
