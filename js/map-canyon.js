@@ -10,7 +10,7 @@ vec3 strata(vec3 p,float tilt,float wob){ float y=p.y+tilt*5.5+wob*1.5; float i=
 const POLE = (B, L, x, y, z, yaw, l) => { const c = Math.cos(yaw), s = Math.sin(yaw), at = (u, h) => [x + u * c, y + h, z - u * s]; B.tint = [.95, .82, .68]; B.tube([x, y - .8, z], [x, y + 8.2, z], .15, .10, L.grey, l ? 5 : 9); B.beam(at(-1.05, 7.5), at(1.05, 7.5), .11, .13, L.grey); if (!l) { B.beam(at(-.6, 7.42), at(0, 6.7), .05, .05, L.grey); B.beam(at(.6, 7.42), at(0, 6.7), .05, .05, L.grey); B.tint = [.42, .5, .47]; for (const u of [-.95, .95, -.35]) B.tube(at(u, 7.57), at(u, 7.74), .05, .035, L.container, 6); } };
 
 export const CANYON = {
-  id: 'canyon', name: 'Desert Canyon', dir: 'canyon', load: 'Loading the canyon', text: 'Red rock walls, dunes and a flooded river. Narrow passes and long views.',
+  id: 'canyon', hidden: 1, name: 'Desert Canyon', dir: 'canyon', load: 'Loading the canyon', text: 'Red rock walls, dunes and a flooded river. Narrow passes and long views.',
   own: ['height.bin', 'map.json', 'mask_a.png', 'mask_b.png', 'ground_c.webp', 'ground_n.webp', 'build_c.webp', 'build_n.webp', 'models.bin', 'models.json', 'mod_c.webp', 'mod_n.webp', 'palm.bin', 'palm.json', 'palm.webp'],
   outposts: [['oasis', 'Palm Oasis', -470, 140, 28], ['arch', 'Red Arch', -150, 330, 26], ['airfield', 'Dry Lake Airfield', 385, -470, 30], ['fort', 'Old Fort', -290, -150, 22], ['dock', 'Lake Dock', 500, 60, 28], ['mine', 'Copper Mine', -640, -430, 26]],
   homes: { 1: ['oasis', 'airfield'], 2: ['oasis', 'airfield', 'dock'], 3: ['oasis', 'airfield', 'dock', 'mine'] }, hq: { x: 430, z: -520, hp: 9000 }, shore: ['dock', 'fort'],

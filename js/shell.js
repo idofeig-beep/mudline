@@ -10,7 +10,7 @@ export const MAT = { plaster: { o: L.plaster, i: L.plaster, core: L.brick, tint:
 
 export function describe(b) {
   const D = { panels: [], members: [], statics: [], mt: MAT[b.mat] }, mt = D.mt, cy = Math.cos(b.yaw), sy = Math.sin(b.yaw), loc = (x, y, z) => [b.x + x * cy + z * sy, b.y + y, b.z - x * sy + z * cy], dir = (x, y, z) => [x * cy + z * sy, y, -x * sy + z * cy]; D.loc = loc;
-  const alt = b.id % 3, tint = mt.tint.map((v, i) => v * [[1, 1, 1], [.90, .97, 1.02], [1.05, .97, .86]][alt][i]), top = b.floors * b.fh, gable = b.roof === 'gable', alongX = b.w >= b.d, wood = b.mat === 'wood', metal = b.mat === 'metal'; D.tint = tint;
+  const alt = b.id % 3, tint = (b.paint || mt.tint).map((v, i) => v * [[1, 1, 1], [.90, .97, 1.02], [1.05, .97, .86]][alt][i]), top = b.floors * b.fh, gable = b.roof === 'gable', alongX = b.w >= b.d, wood = b.mat === 'wood', metal = b.mat === 'metal'; D.tint = tint;
   const panel = p => { p.id = D.panels.length; p.holes ||= []; D.panels.push(p); return p; }, member = m => { D.members.push(m); return m; }, beam = (a, c, w, h, lay, tn, o = {}) => { const n = o.cut || 1; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, P = t => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t], A = P(t0), C = P(t1); member({ kind: o.kind || 'beam', f: o.f ?? .3, ends: [A, C], a: A, b: C, w, h, lay, tint: tn, ao: o.ao ?? .8 }); } };
   // ---- walls
   for (let sd = 0; sd < 4; sd++) {

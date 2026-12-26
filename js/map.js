@@ -13,7 +13,7 @@ async function loadMask(url) { // rgb png -> Uint8 rgba
   return g.getImageData(0, 0, img.width, img.height).data;
 }
 /** the large map's heights are zipped */
-const unpack = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return new Response(new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+export const unpack = async (...urls) => { const L = await Promise.all(urls.map(async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })); return new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export async function loadMap() {
   const [raw, info, ma, mb] = await Promise.all([MAP.packed ? unpack(asset('height.pack')) : getBin(asset('height.bin')), fetch(asset('map.json')).then(r => r.json()), loadMask(asset('mask_a.png')), loadMask(asset('mask_b.png'))]);
   const b = new Uint8Array(raw), n = BN * BN, B = new Float32Array(n), q = new Uint16Array(n);

@@ -2,8 +2,9 @@
 import { SWAMP } from './map-swamp.js';
 import { BIGSWAMP } from './map-bigswamp.js';
 import { CANYON } from './map-canyon.js';
+import { FROST } from './map-frost.js';
 import { CITY } from './map-city.js';
-export const MAPS = { swamp: SWAMP, bigswamp: BIGSWAMP, canyon: CANYON, city: CITY }, MAPLIST = [SWAMP, BIGSWAMP, CANYON, CITY].filter(m => !m.hidden);
+export const MAPS = { swamp: SWAMP, bigswamp: BIGSWAMP, frost: FROST, canyon: CANYON, city: CITY }, MAPLIST = [SWAMP, BIGSWAMP, FROST, CANYON, CITY].filter(m => !m.hidden);
 const ask = () => { try { const u = new URLSearchParams(location.search || '').get('map'); if (u) return u; } catch {} try { const s = sessionStorage.getItem('mudline.map'); if (s) return s; } catch {} try { const l = localStorage.getItem('mudline.map'); if (l) return l; } catch {} try { const m = document.cookie.match(/(?:^|; )mudline=([^;]*)/); if (m) return JSON.parse(decodeURIComponent(m[1])).map; } catch {} return null; };
 /** the map this page was opened with. Another one is chosen by storing its name and loading the page again */
 export const MAP = MAPS[globalThis.MUDMAP || ask()] || SWAMP;

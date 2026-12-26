@@ -3,14 +3,14 @@
 import { zoneUniforms, ZONE_GLSL } from './zones.js';
 import { getBin } from './bin.js';
 import * as THREE from 'three';
-import { rng, HN } from './map.js';
+import { rng, HN, unpack } from './map.js';
 import { sheetArray, noiseTex } from './textures.js';
 import { MAP, asset } from './maps.js';
 export const LAY = { plaster: 0, brick: 1, stone: 2, concrete: 3, planks: 4, grey: 5, iron: 6, container: 7, rust: 8, tiles: 9, slate: 10, sack: 11, floor: 12, rock: 13, gravel: 14, grass: 15 };
 export const SCALE = [2.6, 1.7, 2.1, 3.2, 2, 1.9, 2.1, 2.4, 2, 2.3, 2.2, .55, 3.4, 3, 2.6, 3]; // metres per texture tile
 
 export async function loadKit(R, base) {
-  const [bC, bN, info, bin] = await Promise.all([sheetArray('build_c.webp', 768, 4, 16, true, R), sheetArray('build_n.webp', 512, 4, 16, false, R), fetch(asset('models.json')).then(r => r.json()), getBin(asset('models.bin'))]);
+  const [bC, bN, info, bin] = await Promise.all([sheetArray('build_c.webp', 768, 4, 16, true, R), sheetArray('build_n.webp', 512, 4, 16, false, R), fetch(asset('models.json')).then(r => r.json()), MAP.packed && (MAP.own || []).includes('models.pack') ? unpack(asset('models.pack'), asset('models2.pack')) : getBin(asset('models.bin'))]);
   const [mC, mN] = await Promise.all([sheetArray('mod_c.webp', 512, info.cols, info.layers, true, R), sheetArray('mod_n.webp', 256, info.cols, info.layers, false, R)]); const M = {};
   for (const k in info.m) { const m = info.m[k]; M[k] = { size: m.size, lods: m.lods.map(l => { const p = new Int16Array(bin, l.p, l.v * 4), n = new Int8Array(bin, l.n, l.v * 4), u = new Int16Array(bin, l.u, l.v * 2), i = new Uint16Array(bin, l.i, l.t), P = new Float32Array(l.v * 3), N = new Float32Array(l.v * 3), T = new Float32Array(l.v * 2), Y = new Uint8Array(l.v); for (let q = 0; q < l.v; q++) { for (let j = 0; j < 3; j++) { P[q * 3 + j] = p[q * 4 + j] / 32767 * m.q; N[q * 3 + j] = n[q * 4 + j] / 127; } Y[q] = n[q * 4 + 3]; T[q * 2] = u[q * 2] / 2048; T[q * 2 + 1] = u[q * 2 + 1] / 2048; } return { P, N, T, Y, I: i, v: l.v, t: l.t }; }) }; }
   return { bC, bN, mC, mN, M };

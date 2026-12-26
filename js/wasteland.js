@@ -42,7 +42,9 @@ export class Corroder extends manned(Machine) {
 }
 /** rockets that find men, machines and aircraft. Keeps its distance */
 export class Hailstorm extends manned(Machine) {
-  gunFor(e, d) { const w = this.w[0]; return !e.submerged && d < w.def.range && d > w.def.min ? w : null; }
+  gunFor(e, d) { const w = this.w[0], k = e.def.kind !== 'air' ? 1 : e.speed > 60 ? .6 : 1.25; return !e.submerged && d < w.def.range * k && d > w.def.min ? w : null; }
+  choose() { // helicopters and airships come first
+    let b = null, bd = 1e9; for (const [e, v] of this.sees) { if (!e.alive || e.def.kind !== 'air' || e.speed > 60 || this.war.time - v.t > 3) continue; const d = this.dist(e); if (d < bd && this.gunFor(e, d)) { b = e; bd = d; } } if (b) { this.target = b; this.tw = this.w[0]; return { u: b, w: this.tw, d: bd }; } return super.choose(); }
   fightMove(c, L) { const war = this.war, now = war.time, D = this.def; if (c.d < 130 && !c.u.down) { this.fightAway(c, 260); return; } if (this.sees.has(c.u) || this.target) { this.mode = 'fight'; this.halt(); this.lostC = now; this.status = this.target ? 'Launching rockets' : 'Waiting for a target'; if (Math.abs(this.turret) > 1.9 && now - (this.reT || 0) > 7) { this.reT = now; } return; } super.fightMove(c, L); }
 }
 

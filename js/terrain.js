@@ -63,8 +63,8 @@ export async function createTerrain({ R, map, world, onProgress }) {
       ${G.weights}
       float sc=smoothstep(.10,.75,gd.b+(n2.r-.5)*.35*step(.01,gd.b)); keep=1.-sc; for(int i=0;i<8;i++) w[i]*=keep; w[7]=sc*1.2;
       // near: the two strongest materials from their scans, height-blended. far: average colours + noise, no scans at all
-      float fk=smoothstep(farD.x,farD.y,vLodD); vec3 col=vec3(0.); vec2 dn=vec2(0.); float hgt=.5,wR=0.,wG=0.,wRd=0.,wS=0.,wM=0.;
-      if(fk>0.){ float sw=0.; vec3 fc=vec3(0.); for(int i=0;i<8;i++){ float q=w[i]*w[i]; sw+=q; fc+=gMean[i]*q; } sw=1./max(sw,1e-4); vec4 nh_=texture2D(nTex,vW.xz*.41); col=fc*sw*(.62+.34*n2.r+.34*n4.g)*(${G.grain}); hgt=mix(.5,.25+.5*n2.g,.8); wR=w[3]*w[3]*sw; wG=w[2]*w[2]*sw; wRd=w[5]*w[5]*sw; wS=w[4]*w[4]*sw; wM=w[0]*w[0]*sw; dn=(n2.rb-.5)*.30; }
+      float fk=smoothstep(farD.x,farD.y,vLodD); vec3 col=vec3(0.); vec2 dn=vec2(0.); float hgt=.5,wR=0.,wG=0.,wRd=0.,wS=0.,wM=0.,wI=0.;
+      if(fk>0.){ float sw=0.; vec3 fc=vec3(0.); for(int i=0;i<8;i++){ float q=w[i]*w[i]; sw+=q; fc+=gMean[i]*q; } sw=1./max(sw,1e-4); vec4 nh_=texture2D(nTex,vW.xz*.41); col=fc*sw*(.62+.34*n2.r+.34*n4.g)*(${G.grain}); hgt=mix(.5,.25+.5*n2.g,.8); wR=w[3]*w[3]*sw; wG=w[2]*w[2]*sw; wRd=w[5]*w[5]*sw; wS=w[4]*w[4]*sw; wM=w[0]*w[0]*sw; wI=w[6]*w[6]*sw; dn=(n2.rb-.5)*.30; }
       if(fk<1.){ int a0=0,a1=1; float b0=-1.,b1=-1.,b2=0.; for(int i=0;i<8;i++){ float q=w[i]; if(q>b0){ b2=b1;b1=b0;a1=a0;b0=q;a0=i; } else if(q>b1){ b2=b1;b1=q;a1=i; } else b2=max(b2,q); } b0-=b2*.8; b1=max(b1-b2*.8,0.);
         vec2 uv=vW.xz*.29, dx=dFdx(vW.xz)*.29,dy=dFdy(vW.xz)*.29; vec3 an=abs(gNw); if(rockW>.3){ uv=(an.x>an.z?vW.zy:vW.xy)*${G.rock}; uv=mix(vW.xz*${G.rock},uv,step(.32,slope)); dx=vec2(length(dFdx(vW)),0.)*${G.rock}; dy=vec2(0.,length(dFdy(vW)))*${G.rock}; }
         float k=texture2D(nTex,vW.xz*.021).g*7.; float ki=floor(k),kf=smoothstep(.3,.7,fract(k)); vec4 of=vec4(sin(vec2(3.,7.)*ki),sin(vec2(3.,7.)*(ki+1.)))*.73; vec2 u0=uv+(kf<.5?of.xy:of.zw); float mk=abs(kf-.5)*2.;
@@ -74,12 +74,12 @@ export async function createTerrain({ R, map, world, onProgress }) {
         if(b1>.02){ h1=smp(gN,uv*.93,float(a1),dx,dy,of.zwxy,kf); c1=smp(gC,uv*.93,float(a1),dx,dy,of.zwxy,kf).rgb; c1=mix(c1,gMean[a1]*mix(.55+.9*h1.b,1.,${G.even}),a1==3?0.:am); float hb=.55; vec2 q=vec2(b0+h0.b*hb,b1+h1.b*hb); float mx=max(q.x,q.y)-mix(.16,.75,smoothstep(5.,38.,vLodD)); q=max(q-mx,0.); e=q/(q.x+q.y); }
         vec3 nc=c0*e.x+c1*e.y; vec3 nh=h0.rgb*e.x+h1.rgb*e.y; float r=1.-fk; col=col*fk+nc*r; dn=dn*fk+(nh.xy*2.-1.)*r; hgt=hgt*fk+nh.b*r;
 #define PICK(i) ((a0==i?e.x:0.)+(a1==i?e.y:0.))
-        wR=wR*fk+PICK(3)*r; wG=wG*fk+PICK(2)*r; wRd=wRd*fk+PICK(5)*r; wS=wS*fk+PICK(4)*r; wM=wM*fk+PICK(0)*r; }
+        wR=wR*fk+PICK(3)*r; wG=wG*fk+PICK(2)*r; wRd=wRd*fk+PICK(5)*r; wS=wS*fk+PICK(4)*r; wM=wM*fk+PICK(0)*r; wI=wI*fk+PICK(6)*r; }
       vec3 an=abs(gNw);
       // large scale colour life
       ${G.life}
       // moisture: dark band at the waterline, puddles in hollows of mud and tracks
-      float shore=1.-smoothstep(.02,.42+.35*n1.r,y+(hgt-.5)*.12); float under=smoothstep(.0,-.12,y); float wetB=max(shore,WET*(.55+.3*n1.g))*(1.-.35*wG);
+      float shore=1.-smoothstep(.02,.42+.35*n1.r,y+(hgt-.5)*.12); float under=smoothstep(.0,-.12,y); float wetB=max(shore,WET*(.55+.3*n1.g))*(1.-.35*wG); ${G.shore || ''}
       float pudM=(wM*.9+wRd*1.05+wS*.3+.25*(1.-wG)*WET)*smoothstep(.035,.0,slope)*step(-.02,y); gPud=smoothstep(.66,.82,pudM*(.16+cav*.9+n2.r*.70*(.72+WET*.5)+n1.r*.14+(.5-hgt)*.22)+.05*WET)*(1.-under)*${G.pud};
       float damp=clamp(max(wetB,gPud)+wM*.35,0.,1.); col*=mix(vec3(1.),vec3(.50,.47,.43),damp); col=mix(col,vec3(.035,.030,.020),gPud*.55); gRough=mix(mix(.93,.80,wR),mix(.42,.30,hgt),damp*(1.-wG*.5)); gRough=mix(gRough,.05,gPud);
       // the painted outpost ring: soaks into mud, torn up by craters
@@ -88,7 +88,7 @@ export async function createTerrain({ R, map, world, onProgress }) {
       col=mix(col,${G.under},under*.8);
       float ns=mix(1.25,.34,far)*(1.-gPud)*(1.-shore*.4); gAO=mix(1.,.55+.45*smoothstep(.0,.55,hgt),1.-far*.6)*(1.-.35*clamp(cav*2.,0.,1.))*(1.-.3*sc);
       if(wR>.5&&slope>.32){ vec3 t=an.x>an.z?vec3(0.,dn.y,dn.x):vec3(dn.x,dn.y,0.); gNd=normalize(gNw+t*ns); } else gNd=normalize(gNw+vec3(dn.x,0.,-dn.y)*ns*(.75));
-      ${G.normal}
+      ${G.normal} ${G.gloss || ''}
       diffuseColor.rgb=col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNd,0.)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO; reflectedLight.directDiffuse*=mix(1.,gAO,.35); reflectedLight.directSpecular*=(1.-.93*wU[8].x)*'+(G.spec??1).toFixed(2)+'; /* a storm sky has no sun to mirror */')
