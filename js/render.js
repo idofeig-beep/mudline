@@ -207,6 +207,10 @@ export function createRender({ canvas, quality = 'high' }) {
     const again = () => { for (const s of SH) s.fresh = true; R.staticShadowDirty = true; staticWait = 0; mirrorNew = true; R.cut = true; };
     bare(() => { const hold = R.onFrame, holdS = R.onShadow; R.warming = true; R.onFrame = null; R.onShadow = null; again(); R.waterSeen = true; try { tiny(() => R.render(1 / 60)); } finally { R.onFrame = hold; R.onShadow = holdS; R.warming = false; } });
     R.onWarm?.(.9); await turn(); lost(); again(); tiny(() => R.render(1 / 60)); R.onWarm?.(1); await turn(); again(); lastT = 0; };
+  /** only what the first picture needs: the shaders are built side by side, so the menu can open. The rest follows behind it (R.warm) */
+  R.warmSeen = async () => {
+    try { renderer.setRenderTarget(A); renderer.compile(scene, camera); renderer.setRenderTarget(null); } catch (e) { console.warn('warm', e?.message); } if (!renderer.getContext().getExtension('KHR_parallel_shader_compile')) return;
+    for (const end = performance.now() + 60000; performance.now() < end;) { lost(); const P = renderer.info.programs, n = P.filter(p => p.isReady()).length; R.onWarm?.(n / P.length); if (n >= P.length) break; await new Promise(r => setTimeout(r, 16)); } };
   /** measures a heavy view and picks the preset that fits this graphics chip. Never takes much longer than a second and a half: a slow card is recognised by its first frames */
   R.autodetect = async () => {
     if (navigator.webdriver) return R.quality; if (R.gpu.soft) { R.setQuality('low'); return 'low'; }

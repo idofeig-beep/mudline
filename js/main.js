@@ -11,7 +11,8 @@ import { turn } from './work.js';
 import { createBeacons } from './beacon.js';
 import { createUnder } from './under.js';
 import { createDayNight } from './daynight.js';
-import { MAP } from './maps.js';
+import { MAP, asset } from './maps.js';
+import { startSheets, endSheets } from './textures.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
 // Settings are kept twice: in the storage that all games of this site share (another one may fill it up or empty it) and in a cookie that belongs to this game alone
@@ -38,9 +39,11 @@ async function start() {
   if (location.hash === '#perf') store.set('trace', '');
   if ($('lt')) $('lt').textContent = MAP.load || 'Loading'; const canvas = $('view');
   let R; if (!TEST) { store.set('boot', Date.now()); addEventListener('pagehide', leave); slow = setTimeout(easy, 30000); }
-  const quality = TEST ? /lite/.test(location.search) ? 'low' : 'medium' : ({ low: 'low', medium: 'medium', high: 'high', ultra: 'ultra' }[store.get('q', 'auto')] || (froze ? 'low' : 'medium')), auto = store.get('q', 'auto') === 'auto';
+  const wish = store.get('q', ''), quality = TEST ? /lite/.test(location.search) ? 'low' : 'medium' : 'low', auto = wish === 'auto'; // it always starts on Low, which is quick; what the player chose comes as soon as the menu is there
+  if (!TEST) { startSheets(); // the big files start on their way now and not one after another
+    const at = f => new URL('../assets/' + f, import.meta.url).href; for (const u of ['mod_c.webp', 'mod_n.webp', 'models.json', 'plants_c.webp', 'plants_n.webp', 'imp_c.webp', 'imp_n.webp', 'imp.json', 'blast_a.webp', 'blast_b.webp', 'smoke_a.webp', 'smoke_b.webp', 'glow.webp', 'holes_c.webp', 'holes_n.webp', 'waves.webp'].map(asset).concat(['snd/snd0.bin', 'snd/snd1.bin', 'units/detail.webp', 'units/camo.webp', 'units/soldier.bin', 'units/weapons.bin', 'units/weapons_far.bin', 'units/fut_men.bin', 'units/alien_men.bin', 'units/waste_men.bin'].map(at))) fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); }
   try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
-  if (froze || (auto && R.gpu.soft)) R.setQuality('low');
+  if (froze) R.setQuality('low');
   if (R.gpu.soft) { const t = / Claude\//.test(navigator.userAgent) ? 'This window is not using your graphics card, so the game will be very slow here. Copy the link and open it in Chrome or Edge instead.' : 'Your browser is not using your graphics card, so the game will be very slow. Turn on “graphics acceleration” in the browser settings, then restart the browser.'; for (const i of ['soft', 'soft2']) { $(i).textContent = t; $(i).hidden = false; } }
   canvas.addEventListener('webglcontextlost', () => { if (!$('load')) return; fail('Your graphics card ran out of room while loading.', 'context lost'); easy(); });
   R.resize(innerWidth, innerHeight);
@@ -52,7 +55,7 @@ async function start() {
   world.link({ fx, audio, cam }); const under = createUnder({ R, world, audio, cam });
   const war = await createWar({ R, world, fx, audio, cam, onProgress: (p, t) => bar(.7 + p * .18, t === 'Ready' ? '' : t) });
   mark('war done'); bar(.88, 'Preparing graphics'); await paint(); R.onWarm = k => bar(.88 + .1 * k, `Preparing graphics ${Math.round(k * 100)}%`);
-  if (R.ready) await R.ready(); R.onWarm = null; mark('ready done'); // compile and upload everything before the first frame, so nothing stutters later
+  if (TEST) { await world.vis.props.ruins(); await R.ready(); } else await R.quick(); R.onWarm = null; endSheets(); mark('ready done');
   cam.enabled = TEST; const time = { scale: 1, target: 1 };
   R.closest = p => { let m = 99; for (const u of war.units) { const q = u.pos, d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) - (u.def.radius || 2) - 1; if (d < m) m = d; } return m; };
   cam.where = war.at; const core = {}; const beacons = createBeacons(R);
@@ -71,18 +74,19 @@ async function start() {
   step.lap = lap; core.step = step; core.shown = () => shown;
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
-  if (R.ready) await R.ready(); step(1 / 60); draw(1 / 60); mark('first frame'); await paint();
-  const room = +store.get('room', 0); if (!auto && !froze && !R.gpu.soft && room > 0) { R.room = room; R.resize(innerWidth, innerHeight); }
-  if ((auto || !room) && !froze && R.autodetect) { bar(.99, 'Testing your graphics card'); await paint(); await R.autodetect(); if (!R.gpu.soft) store.set('room', R.room); if (!auto) R.setQuality(quality); mark('autodetect ' + R.quality + ' probe ' + R.probe); }
-  if (!froze) ui.applyOwn(); else ui.optMarks(); await ui.cycle(); bootDone(); bar(1, 'Ready');
+  R.autoQuality = false; step(1 / 60); draw(1 / 60); mark('first frame'); await paint(); const room = +store.get('room', 0); ui.optMarks(); await ui.cycle(); bar(1, 'Ready');
+  // everything else happens behind the menu; whoever starts a battle before it is done waits for the rest (core.rest)
+  let behind = true; core.rest = (async () => {
+    await world.vis.props.ruins(); await R.ready(); mark('all shaders'); if (!froze && !R.gpu.soft && wish) { if (room > 0 && !auto) { R.room = room; R.resize(innerWidth, innerHeight); } if (auto) { await R.autodetect(); store.set('room', R.room); R.autoQuality = true; } else if (wish !== 'low') R.setQuality(wish); ui.applyOwn(); } else ui.optMarks(); behind = false; bootDone(); core.done = true; ui.better(); mark('all done ' + R.quality);
+  })().catch(e => { behind = false; core.done = true; bootDone(); console.warn('rest', e); });
   if (froze && !R.gpu.soft) $('froze').hidden = false;
-  ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
+  ui.better(); ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
   addEventListener('resize', () => R.resize(innerWidth, innerHeight));
   let last = performance.now(); const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
   const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; const w0 = performance.now(); R.crowd += (Math.max(war.busy || 0, R.strain) - R.crowd) * Math.min(1, dt * .7); step(dt); const d0 = performance.now(); draw(dt); shown = performance.now(); R.drawMs = shown - d0; R.workMs += (shown - w0 - R.workMs) * .06; };
   requestAnimationFrame(loop);
   window.MUDLINE = { R, world, war, fx, cam, audio, time };
-  if (location.hash === '#perf') perf(R, ui, step, draw);
+  if (location.hash === '#perf') { await core.rest; perf(R, ui, step, draw); }
 }
 // Developer read-out: open the page with #perf to run battles and measure real frame cost (works in a background tab too).
 async function perf(R, ui, step, draw) {

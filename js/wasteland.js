@@ -1,5 +1,6 @@
 // wasteland.js: how the Wasteland fights. Acid that goes on eating after the hit, small turrets that look after themselves, a man in a steel
 // frame, a gun on four legs and the giant that has to turn its whole body to aim.
+import { nurse, dares } from './mend.js';
 import { Man } from './men.js';
 import { Machine } from './machines.js';
 import { Heli } from './aircraft.js';
@@ -12,11 +13,11 @@ import { mendRate } from './pilot.js';
 /** Purgers and wardens patch up every machine of their own when nobody shoots at them. They have to kneel right beside it, and it stands still meanwhile */
 class Hand extends Man {
   mend = null; mendT = 0; tapT = 0; skipM = null; skipMT = 0;
-  safe() { const now = this.war.time; return now - this.contactT > 4 && now - this.lastNear > 4 && now - this.lastHit > 5; }
-  free(m) { return m?.alive && m.team === this.team && !m.inside && m.def.grp === this.def.grp && m.def.kind !== 'man' && (m.def.kind !== 'air' || m.landed || m.pad) && this.war.time - m.lastHit > 4; }
+  safe() { const now = this.war.time; return now - this.contactT > 4 && now - this.lastNear > 4 && now - this.lastHit > 5 || !!this.mend && this.dare_?.b === this.mend && this.dare_.go && now < this.dare_.t && now - this.lastHit > 1.5; }
+  free(m) { return m?.alive && m.team === this.team && !m.inside && m.def.grp === this.def.grp && m.def.kind !== 'man' && (m.def.kind !== 'air' || m.landed || m.pad) && this.war.time - m.lastHit > (this.dare_?.b === m && this.dare_.go ? 1 : 4); }
   drop() { this.mend = null; if (this.action === 'repair') this.action = null; return false; }
   fixer() {
-    const war = this.war, now = war.time, p = this.pos; if (this.down || this.inside) return false; if (!this.safe()) return this.drop();
+    const war = this.war, now = war.time, p = this.pos; if (this.down || this.inside) return false; if (!this.safe()) { if (this.mend || now < (this.tryT || 0)) return this.drop(); this.tryT = now + 5; let b = null, bd = 60; for (const u of war.units) if (u.alive && u.team === this.team && u.def.grp === this.def.grp && u.def.kind === 'veh' && u.hp < u.maxHp * .6) { const d = this.dist(u); if (d < bd) { bd = d; b = u; } } if (!b || now - this.lastHit < 1.5 || !dares(this, b)) return false; this.mend = b; b.hands = (b.hands || []).filter(q => q.alive && q.mend === b && q !== this).concat(this); this.goT = now; }
     if (this.mend && (!this.free(this.mend) || this.mend.hp >= this.mend.maxHp * .985)) this.drop();
     if (!this.mend) { if (now < this.mendT) return false; this.mendT = now + 2.4 / this.def.mends + war.rnd(); if (war.rnd() > this.def.mends) return false; let b = null, bs = 1e9; for (const u of war.units) { if (u === this.skipM && now < this.skipMT || !this.free(u) || u.hp > u.maxHp * .86 && !u.lostTrack) continue; const d = this.dist(u); if (d > 120 || u.speed > 6 && d > 40) continue; if ((u.hands || []).filter(q => q !== this && q.alive && q.mend === u).length > 2) continue; const k = d * (.4 + u.hp / u.maxHp); if (k < bs) { bs = k; b = u; } } if (!b) return false; this.mend = b; b.hands = (b.hands || []).filter(q => q.alive && q.mend === b && q !== this).concat(this); this.goT = now; }
     const m = this.mend, sz = m.def.size, c = Math.cos(m.yaw), s = Math.sin(m.yaw), dx = p.x - m.pos.x, dz = p.z - m.pos.z, u = dx * c - dz * s, v = dx * s + dz * c, i = Math.max(0, m.hands.indexOf(this)); this.mode = 'engineer'; this.hide = false; this.aim = null; this.target = null; this.up = 0; this.lean = 0; if (this.dist(m) < 45) m.wantFix = now;
@@ -29,18 +30,10 @@ class Hand extends Man {
 }
 /** the nearest man who could patch this machine up */
 const handFor = (m, R) => { let b = null, bd = R; for (const u of m.war.units) if (u.def.mends && u.team === m.team && u.alive && !u.down && !u.inside && !u.pilot && u.def.grp === m.def.grp && u.safe() && (!u.mend || u.mend === m)) { const d = m.dist(u); if (d < bd) { bd = d; b = u; } } return b; };
-/** a damaged machine drives to them once it is out of the fight, and holds still while they work */
+/** a damaged machine gets out of sight close by, waits for them and holds still while they work */
 const patched = C => class extends C {
-  seekT = 0; hand = null;
   think() { if (!this.pilot && this.beMended()) return; super.think(); }
-  beMended() {
-    const war = this.war, now = war.time, q = this.hp / this.maxHp; if (this.def.kind === 'air') return false; if (now - this.lastHit < 4 || this.cg0) { this.hand = null; return false; }
-    if (this.wantFix && now - this.wantFix < 1.5 && q < .985) { this.halt(); this.faceTo = null; this.status = 'Being repaired'; this.hand = null; return true; }
-    if (q > .72 || this.lostTrack) { this.hand = null; return false; } if (this.target && this.sees.has(this.target) && now - this.engT < 5) { this.hand = null; return false; } // still shooting at somebody
-    if (this.hand && (!this.hand.alive || this.hand.down || !this.hand.safe() || this.hand.mend && this.hand.mend !== this)) this.hand = null;
-    if (!this.hand && now > this.seekT) { this.seekT = now + 3 + war.rnd() * 2; this.hand = handFor(this, 130); } const h = this.hand; if (!h) return false; const d = this.dist(h); if (d < this.def.size[1] + 7) { this.halt(); this.status = 'Waiting for repairs'; if (!h.mend) h.mendT = 0; return true; }
-    if (this.go(h.pos.x, h.pos.z, this.def.spd * .7, { tol: this.def.size[1] + 5 })) { this.status = 'Driving to a repair'; return true; } this.hand = null; this.seekT = now + 12; return false;
-  }
+  beMended() { return this.def.kind !== 'air' && nurse(this, this.mind().near(this.pos.x, this.pos.z, 300, 6, c => c.u.def.kind !== 'air' && !c.u.submerged && !c.u.down)[0]); }
 };
 
 // ================================================================================================ small turrets
