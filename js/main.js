@@ -32,7 +32,7 @@ const fail = (m, e) => { failed = true; clearTimeout(slow); console.error(e); wi
 let failed = false, slow = 0;
 // a start that froze leaves this note behind; the next start then takes the lightest road
 const froze = !TEST && Date.now() - store.get('boot', 0) < 864e5 && store.get('boot', 0) > 0, bootDone = () => { clearTimeout(slow); try { localStorage.removeItem('mudline.boot'); } catch {} };
-const easy = () => { const b = document.createElement('button'); b.id = 'easy'; b.textContent = 'Start with light graphics'; b.onclick = () => { store.set('boot', Date.now()); removeEventListener('pagehide', leave); location.reload(); }; if (!$('easy')) $('lt').after(b); }, leave = () => { if (performance.now() < 40000) bootDone(); };
+const easy = () => { if (!$('lt')) return; const b = document.createElement('button'); b.id = 'easy'; b.textContent = 'Start with light graphics'; b.onclick = () => { store.set('boot', Date.now()); removeEventListener('pagehide', leave); location.reload(); }; if (!$('easy')) $('lt').after(b); }, leave = () => { if (performance.now() < 40000) bootDone(); };
 
 async function start() {
   if (location.hash === '#trace') { $('load').innerHTML = '<pre style="font:14px/1.35 monospace;white-space:pre-wrap;user-select:text"></pre>'; $('load').firstChild.textContent = store.get('trace', 'empty'); return; }
@@ -74,7 +74,7 @@ async function start() {
   step.lap = lap; core.step = step; core.shown = () => shown;
   const draw = PERF ? dt => { const t = performance.now(); R.render(dt); draw.ms = performance.now() - t; } : dt => R.render(dt);
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
-  R.autoQuality = false; step(1 / 60); draw(1 / 60); mark('first frame'); await paint(); const room = +store.get('room', 0); ui.optMarks(); bar(1, 'Ready'); mark('menu');
+  R.autoQuality = false; step(1 / 60); draw(1 / 60); mark('first frame'); await paint(); const room = +store.get('room', 0); ui.optMarks(); bar(1, 'Ready'); clearTimeout(slow); mark('menu');
   // everything else happens behind the menu; whoever starts a battle before it is done waits for the rest (core.rest)
   let behind = true; core.rest = (async () => {
     await new Promise(r => setTimeout(r, 1300)); /* the menu opens first, undisturbed */ await ui.cycle(); await world.vis.props.ruins(); await R.ready(); mark('all shaders'); if (!froze && !R.gpu.soft && wish) { if (room > 0 && !auto) { R.room = room; R.resize(innerWidth, innerHeight); } if (auto) { await R.autodetect(); store.set('room', R.room); R.autoQuality = true; } else if (wish !== 'low') R.setQuality(wish); ui.applyOwn(); } else ui.optMarks(); behind = false; bootDone(); core.done = true; ui.better(); mark('all done ' + R.quality);
