@@ -231,7 +231,7 @@ export function createUI({ beacons, R, world, fx, audio, cam, war, time, store, 
     if (!started || net?.on || gone) return; const u = war.units.filter(u => u.alive && !carried(u)).map(u => [u.def?.id || u.id, u.team, +u.pos.x.toFixed(1), +u.pos.z.toFixed(1), +u.yaw.toFixed(2), +(u.hp / u.maxHp).toFixed(2), u.cargo ?? null, u.own || 0]);
     const c = R.camera.position, d = R.camera.getWorldDirection(v3); if (play.game?.over) return store.set('save', ''); store.set('save', JSON.stringify({ v: 1, m: MAP.id, g: play.game?.save() || null, b: play.game ? [] : chaos.list, t: Date.now(), look, u, o: world.outposts.map(o => o.owner), c: [c.x, c.y, c.z, d.x, d.y, d.z].map(n => +n.toFixed(2)) }));
   }
-  const saved = () => { try { const s = JSON.parse(store.get('save', '')); return s?.v === 1 && MAPS[s.m] && !MAPS[s.m].hidden && !s.g?.watch && (s.u.length || s.g || s.b?.length) ? s : null; } catch { return null; } };
+  const saved = () => { try { const s = JSON.parse(store.get('save', '')); if (s && (!s.m || s.m === 'swamp')) s.m = 'bigswamp'; /* the small swamp is gone; its islands are part of the great one */ return s?.v === 1 && MAPS[s.m] && !MAPS[s.m].hidden && !s.g?.watch && (s.u.length || s.g || s.b?.length) ? s : null; } catch { return null; } };
   async function load(s) {
     await reset(); if (s.g) play.begin(s.g.kind, s.g, s.g); setLook(s.look || 'golden'); await war.preload([...new Set(s.u.map(u => u[0]))].filter(i => D[i]));
     botMark(); for (const [id, tm, x, z, a, hp, cargo, own] of s.u) if (D[id] && T[tm]) queue.push({ id, team: tm, x, z, yaw: a, save: u => { u.hp = Math.max(1, u.maxHp * hp); if ('cargo' in u) u.cargo = cargo; if (own) u.own = own; } });
