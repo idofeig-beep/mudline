@@ -11,7 +11,7 @@ import * as ALN from './data-aliens.js';
 import * as WST from './data-wasteland.js';
 
 // ------------------------------------------------------------------ prices, set by letting equal money fight equal money (tools/fair.mjs)
-export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 820, blackhawk: 780, chinook: 960, f22: 800, su35: 1250, a10: 1350, reaper: 900, fpv: 150, lancer: 240, aegis: 230, phantom: 230, hound: 290, glider: 920, strider: 1220, sentinel: 980, juggernaut: 900, manta: 1050, halo: 2600, citadel: 8000, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
+export const COST = { rifleman: 100, gunner: 150, sniper: 190, antitank: 225, antiair: 150, medic: 110, engineer: 120, mortar: 340, abrams: 1050, merkava: 1480, t90: 980, btr: 660, cv90: 840, matv: 330, gepard: 620, sam: 430, howitzer: 930, himars: 840, apache: 1000, hind: 820, blackhawk: 780, chinook: 960, f22: 800, su35: 1250, a10: 1350, reaper: 900, fpv: 150, lancer: 240, aegis: 230, phantom: 230, hound: 290, glider: 920, strider: 1220, sentinel: 980, juggernaut: 900, manta: 1050, halo: 2600, citadel: 9000, destroyer: 2300, submarine: 1400, gunboat: 1250, rhib: 540 };
 Object.assign(COST, ALN.COST, WST.COST);
 const KINDS = { aliens: { sets: ALN.SETS, boss: ALN.BOSS }, wasteland: { sets: WST.SETS, boss: WST.BOSS } };
 export const ARMIES = [['auto', 'Same as you'], ['now', 'Present day'], ['future', 'Future'], ['aliens', 'Aliens'], ['wasteland', 'Wasteland'], ['all', 'Everything'], ['mix', 'Each a different one']];
