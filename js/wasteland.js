@@ -20,13 +20,13 @@ const manned = C => class extends C {
   turretStep(s, q, dt) {
     const war = this.war, now = war.time, w = this.w[q.w], d = w.def, p = this.pos, base = this.yaw + (q.on === 'turret' ? this.turret : 0), rest = q.rest || 0;
     if (now > s.t || s.u && !s.u.alive) {
-      s.t = now + .5 + s.i * .04; let b = null, bs = -1e9; for (const [e, v] of this.sees) { if (!e.alive || e.down || e.submerged || now - v.t > 1.4) continue; const D = this.dist(e); if (D > d.range || Math.abs(wrap(angTo(p, e.pos) - base - rest)) > q.arc) continue; if (e.def.kind === 'air' && !d.air) continue; const k = -D / 80 + (e === this.target ? -1 : 0) + (e === s.u ? .7 : 0) + (e.def.id === 'antitank' ? 2 : 0) + (e.def.kind === 'air' ? 1.8 : e.def.kind === 'man' ? 1.1 : .4) - (this.sub.some(o => o !== s && o.u === e) ? .6 : 0); if (k > bs) { bs = k; b = e; } } s.u = b;
+      s.t = now + .5 + s.i * .04; let b = null, bs = -1e9; for (const [e, v] of this.sees) { if (!e.alive || e.down || e.submerged || now - v.t > 1.4) continue; const D = this.dist(e); if (D > d.range || Math.abs(wrap(angTo(p, e.pos) - base - rest)) > q.arc) continue; if (e.def.kind === 'air' && (!d.air || D > (d.airR || 1e9))) continue; const k = -D / 80 + (e === this.target ? -1 : 0) + (e === s.u ? .7 : 0) + (e.def.id === 'antitank' ? 2 : 0) + (e.def.kind === 'air' ? 1.8 : e.def.kind === 'man' ? 1.1 : .4) - (this.sub.some(o => o !== s && o.u === e) ? .6 : 0); if (k > bs) { bs = k; b = e; } } s.u = b;
     }
     const t = s.u, at = this._tt || (this._tt = {}); let y = rest, el = 0; const sb = Math.sin(base), cb = Math.cos(base), hx = p.x + q.at[0] * cb + q.at[2] * sb, hz = p.z + q.at[2] * cb - q.at[0] * sb, hy = p.y + q.at[1] + (this.belly && q.on === 'turret' ? this.belly() - this.def.leg.y : 0);
     if (t) { const T = this.dist(t) / d.speed; t.aimPoint(at); at.x += t.vel.x * T; at.y += (t.vel.y || 0) * T; at.z += t.vel.z * T; const X = at.x - hx, Z = at.z - hz; y = rest + clamp(wrap(Math.atan2(X, Z) - base - rest), -q.arc, q.arc); el = clamp(Math.atan2(at.y - hy, Math.hypot(X, Z)) + Math.cos(y) * this.pitch - Math.sin(y) * this.roll, -.25, 1.25); }
     const ey = wrap(y - s.y), ep = el - s.p; s.y = wrap(s.y + clamp(ey * 8 * dt, -2.1 * dt, 2.1 * dt)); s.p += clamp(ep * 8 * dt, -1.7 * dt, 1.7 * dt); if (!t || Math.max(Math.abs(ey), Math.abs(ep)) > .06 || !this.ready(w)) return;
     const m = this.view?.fresh && this.view.muzzle(this.def.subs.length > 1 ? 'sub' + s.i : w.id) || { x: hx + Math.sin(base + s.y) * 1.4, y: hy + .1, z: hz + Math.cos(base + s.y) * 1.4 }; if (war.world.los(m.x, m.y, m.z, at.x, at.y, at.z) < .12 || war.arsenal.blocked(this, m.x, m.y, m.z, at.x, at.y, at.z, 1)) { w.next = now + .35; return; }
-    war.arsenal.shoot(this, w, m, at, d.err * (this.dist(t) > d.best ? 1.35 : 1) * (t.def.kind === 'air' ? 1.2 : 1), t); this.spent(w); this.view?.shot('sub');
+    war.arsenal.shoot(this, w, m, at, d.err * (this.dist(t) > d.best ? 1.35 : 1) * (t.def.kind === 'air' ? d.airErr || 1.2 : 1), t); this.spent(w); this.view?.shot('sub');
   }
 };
 
