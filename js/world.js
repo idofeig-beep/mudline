@@ -80,7 +80,7 @@ export async function createWorld({ R, onProgress = () => {} }) {
 
   // ------------------------------------------------------------------ visuals
   onProgress(.08, 'Laying out the land'); const vis = world.vis = {};
-  vis.terrain = await createTerrain({ R, map, world, onProgress }); vis.water = await createWater({ R, map, world, onProgress }); vis.flora = await createFlora({ R, map, world, trees, bushes, logs, stumps: lay.stumps, onProgress }); vis.props = await createProps({ R, map, world, props, rocks, logs, stumps: lay.stumps, onProgress });
+  vis.terrain = await createTerrain({ R, map, world, onProgress }); R.early?.(); vis.water = await createWater({ R, map, world, onProgress }); R.early?.(); vis.flora = await createFlora({ R, map, world, trees, bushes, logs, stumps: lay.stumps, onProgress }); R.early?.(); vis.props = await createProps({ R, map, world, props, rocks, logs, stumps: lay.stumps, onProgress });
   if (MAP.visuals && R.renderer) await MAP.visuals({ R, map, world, onProgress });
   world.water = (x, z) => vis.water.height(x, z);
 

@@ -22,7 +22,7 @@ const LEAFLIGHT = /* glsl */`
 #endif`;
 
 export async function createFlora({ R, map, world, trees, bushes, logs, stumps, onProgress }) {
-  const ren = R.renderer, T = world.vis.terrain, lowMem = R.quality === 'low';
+  const ren = R.renderer, T = world.vis.terrain, lowMem = !!R.lowMem;
   const [barkC, barkN, pc, pn, impC, impN, impInfo] = await Promise.all([sheetArray('bark_c.webp', 768, 4, 4, true, R), sheetArray('bark_n.webp', 512, 4, 4, false, R), imageTex('plants_c.webp', true, R, { aniso: 4 }), imageTex('plants_n.webp', false, R), sheetArray('imp_c.webp', 1280, 4, 16, true, R, 1), sheetArray('imp_n.webp', 640, 4, 16, false, R, 1), fetch(asset('imp.json')).then(r => r.json())]);
   for (const t of [impC, impN]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; onProgress(.42, 'Growing the forest');
   // ---- how much sky the ground sees + where grass may not grow

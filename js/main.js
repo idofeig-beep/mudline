@@ -43,7 +43,7 @@ async function start() {
   if (!TEST) { startSheets(); // the big files start on their way now and not one after another
     const at = f => new URL('../assets/' + f, import.meta.url).href; for (const u of ['mod_c.webp', 'mod_n.webp', 'models.json', 'plants_c.webp', 'plants_n.webp', 'imp_c.webp', 'imp_n.webp', 'imp.json', 'blast_a.webp', 'blast_b.webp', 'smoke_a.webp', 'smoke_b.webp', 'glow.webp', 'holes_c.webp', 'holes_n.webp', 'waves.webp'].map(asset).concat(['snd/snd0.bin', 'snd/snd1.bin', 'units/detail.webp', 'units/camo.webp', 'units/soldier.bin', 'units/weapons.bin', 'units/weapons_far.bin', 'units/fut_men.bin', 'units/alien_men.bin', 'units/waste_men.bin'].map(at))) fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); }
   try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
-  if (froze) R.setQuality('low');
+  R.lowMem = froze; R.early();
   if (R.gpu.soft) { const t = / Claude\//.test(navigator.userAgent) ? 'This window is not using your graphics card, so the game will be very slow here. Copy the link and open it in Chrome or Edge instead.' : 'Your browser is not using your graphics card, so the game will be very slow. Turn on “graphics acceleration” in the browser settings, then restart the browser.'; for (const i of ['soft', 'soft2']) { $(i).textContent = t; $(i).hidden = false; } }
   canvas.addEventListener('webglcontextlost', () => { if (!$('load')) return; fail('Your graphics card ran out of room while loading.', 'context lost'); easy(); });
   R.resize(innerWidth, innerHeight);
@@ -53,7 +53,7 @@ async function start() {
   const fx = createFx({ R, world, audio });
   const cam = createCam({ R, world, dom: canvas });
   world.link({ fx, audio, cam }); const under = createUnder({ R, world, audio, cam });
-  const war = await createWar({ R, world, fx, audio, cam, onProgress: (p, t) => bar(.7 + p * .18, t === 'Ready' ? '' : t) });
+  R.early(); R.need = [...R.renderer.info.programs]; /* the menu waits for these; soldiers and their like may take longer */ const war = await createWar({ R, world, fx, audio, cam, onProgress: (p, t) => bar(.7 + p * .18, t === 'Ready' ? '' : t) });
   mark('war done'); bar(.88, 'Preparing graphics'); await paint(); R.onWarm = k => bar(.88 + .1 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   if (TEST) { await world.vis.props.ruins(); await R.ready(); } else await R.quick(); R.onWarm = null; endSheets(); mark('ready done');
   cam.enabled = TEST; const time = { scale: 1, target: 1 };
