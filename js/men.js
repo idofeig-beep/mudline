@@ -47,7 +47,7 @@ export class Man extends Unit {
     if (this.swims) return this.swim();
     const war = this.war, now = war.time, M = this.mind(), D = this.def, S = this.squad; if (!S) { this.status = 'Waiting for orders'; return; }
     if (this.special && this.special()) return;
-    if (D.id === 'medic' && this.medic()) return; if (D.id === 'engineer' && this.engineer()) return; if (D.id === 'mortar' && this.mortarman()) return; if (D.id === 'antiair' && this.antiair()) return; if (D.id === 'antitank' && this.antitank()) return; if (D.marks && this.sniperman()) return;
+    if (D.id === 'medic' && this.medic()) return; if (D.id === 'engineer' && this.engineer() || D.mends && this.fixer()) return; if (D.id === 'mortar' && this.mortarman()) return; if (D.id === 'antiair' && this.antiair()) return; if (D.id === 'antitank' && this.antitank()) return; if (D.marks && this.sniperman()) return;
     this.infantry();
   }
   infantry() {

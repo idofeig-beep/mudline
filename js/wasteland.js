@@ -6,6 +6,42 @@ import { Heli } from './aircraft.js';
 import { Walker, charged, Glider } from './future.js';
 import { angTo } from './unit.js';
 import { clamp, wrap, damp } from './rigmath.js';
+import { mendRate } from './pilot.js';
+
+// ================================================================================================ repairs
+/** Purgers and wardens patch up every machine of their own when nobody shoots at them. They have to kneel right beside it, and it stands still meanwhile */
+class Hand extends Man {
+  mend = null; mendT = 0; tapT = 0; skipM = null; skipMT = 0;
+  safe() { const now = this.war.time; return now - this.contactT > 4 && now - this.lastNear > 4 && now - this.lastHit > 5; }
+  free(m) { return m?.alive && m.team === this.team && !m.inside && m.def.grp === this.def.grp && m.def.kind !== 'man' && (m.def.kind !== 'air' || m.landed || m.pad) && this.war.time - m.lastHit > 4; }
+  drop() { this.mend = null; if (this.action === 'repair') this.action = null; return false; }
+  fixer() {
+    const war = this.war, now = war.time, p = this.pos; if (this.down || this.inside) return false; if (!this.safe()) return this.drop();
+    if (this.mend && (!this.free(this.mend) || this.mend.hp >= this.mend.maxHp * .985)) this.drop();
+    if (!this.mend) { if (now < this.mendT) return false; this.mendT = now + 2.4 / this.def.mends + war.rnd(); if (war.rnd() > this.def.mends) return false; let b = null, bs = 1e9; for (const u of war.units) { if (u === this.skipM && now < this.skipMT || !this.free(u) || u.hp > u.maxHp * .86 && !u.lostTrack) continue; const d = this.dist(u); if (d > 120 || u.speed > 6 && d > 40) continue; if ((u.hands || []).filter(q => q !== this && q.alive && q.mend === u).length > 2) continue; const k = d * (.4 + u.hp / u.maxHp); if (k < bs) { bs = k; b = u; } } if (!b) return false; this.mend = b; b.hands = (b.hands || []).filter(q => q.alive && q.mend === b && q !== this).concat(this); this.goT = now; }
+    const m = this.mend, sz = m.def.size, c = Math.cos(m.yaw), s = Math.sin(m.yaw), dx = p.x - m.pos.x, dz = p.z - m.pos.z, u = dx * c - dz * s, v = dx * s + dz * c, i = Math.max(0, m.hands.indexOf(this)); this.mode = 'engineer'; this.hide = false; this.aim = null; this.target = null; this.up = 0; this.lean = 0; if (this.dist(m) < 45) m.wantFix = now;
+    const ox = Math.max(0, Math.abs(u) - sz[0]), oz = Math.max(0, Math.abs(v) - sz[1]), off = Math.hypot(ox, oz), side = u < 0 ? -1 : 1; // how far he is from its plates
+    if (off > (this.action === 'repair' ? 2.5 : 1.3)) { this.action = null; this.setStance('stand'); this.status = 'Going to repair'; const V = clamp(v, -sz[1] * .7, sz[1] * .7) + (i - 1) * .8 * (m.hands.length > 1 ? 1 : 0), U = side * (sz[0] + .75), x = m.pos.x + U * c + V * s, z = m.pos.z - U * s + V * c; if (!this.go(x, z, off > 14 ? this.def.spd : 3.4, { tol: .5 }) && off > 2.6 || now - this.goT > 45) { this.skipM = m; this.skipMT = now + 20; this.mendT = now + 3; return this.drop(); } if (off < 3 && !this.route.pts) { this.pos.x += (x - p.x) * .18; this.pos.z += (z - p.z) * .18; } return true; }
+    this.goT = now; this.stop(); this.setStance('crouch'); this.face = Math.atan2(m.pos.x + clamp(v, -sz[1], sz[1]) * s - p.x, m.pos.z + clamp(v, -sz[1], sz[1]) * c - p.z); if (m.speed > 1.2) { this.status = 'Waiting for the machine'; if (this.action === 'repair') this.action = null; return true; } if (this.action !== 'repair') this.act('repair', 4); this.status = `Repairing ${m.def.name}`; return true;
+  }
+  tick(dt) { super.tick(dt); const m = this.mend, war = this.war; if (!m || this.action !== 'repair' || this.pilot || this.down || !m.alive || !this.alive) return; m.hp = Math.min(m.maxHp, m.hp + mendRate(m) * dt); if (m.hp > m.maxHp * .5) m.fix?.();
+    if (war.time > this.tapT) { this.tapT = war.time + .35 + war.rnd() * .7; const p = this.pos, x = p.x + Math.sin(this.face) * .85, z = p.z + Math.cos(this.face) * .85, y = p.y + .75 + war.rnd() * .3; war.fx.weld?.({ x, y, z }, { x: -Math.sin(this.face), y: .5, z: -Math.cos(this.face) }); if (war.rnd() < .5) war.audio.play('impact_metal', { x, y, z }, { vol: .22, pitch: 1.2 + war.rnd() * .5 }); } }
+}
+/** the nearest man who could patch this machine up */
+const handFor = (m, R) => { let b = null, bd = R; for (const u of m.war.units) if (u.def.mends && u.team === m.team && u.alive && !u.down && !u.inside && !u.pilot && u.def.grp === m.def.grp && u.safe() && (!u.mend || u.mend === m)) { const d = m.dist(u); if (d < bd) { bd = d; b = u; } } return b; };
+/** a damaged machine drives to them once it is out of the fight, and holds still while they work */
+const patched = C => class extends C {
+  seekT = 0; hand = null;
+  think() { if (!this.pilot && this.beMended()) return; super.think(); }
+  beMended() {
+    const war = this.war, now = war.time, q = this.hp / this.maxHp; if (this.def.kind === 'air') return false; if (now - this.lastHit < 4 || this.cg0) { this.hand = null; return false; }
+    if (this.wantFix && now - this.wantFix < 1.5 && q < .985) { this.halt(); this.faceTo = null; this.status = 'Being repaired'; this.hand = null; return true; }
+    if (q > .72 || this.lostTrack) { this.hand = null; return false; } if (this.target && this.sees.has(this.target) && now - this.engT < 5) { this.hand = null; return false; } // still shooting at somebody
+    if (this.hand && (!this.hand.alive || this.hand.down || !this.hand.safe() || this.hand.mend && this.hand.mend !== this)) this.hand = null;
+    if (!this.hand && now > this.seekT) { this.seekT = now + 3 + war.rnd() * 2; this.hand = handFor(this, 130); } const h = this.hand; if (!h) return false; const d = this.dist(h); if (d < this.def.size[1] + 7) { this.halt(); this.status = 'Waiting for repairs'; if (!h.mend) h.mendT = 0; return true; }
+    if (this.go(h.pos.x, h.pos.z, this.def.spd * .7, { tol: this.def.size[1] + 5 })) { this.status = 'Driving to a repair'; return true; } this.hand = null; this.seekT = now + 12; return false;
+  }
+};
 
 // ================================================================================================ small turrets
 /** def.subs: [{w: which weapon, p: its part, on: 'hull' | 'turret', arc: how far it turns from its rest, rest, at: [x, y, z]}]. Each finds its own target */
@@ -31,9 +67,9 @@ const manned = C => class extends C {
 };
 
 /** tanks and trucks */
-export class Wheels extends manned(Machine) { }
+export class Wheels extends patched(manned(Machine)) { }
 /** a battle tank that burns: its gun throws one long beam of acid and has to cool down afterwards */
-export class Corroder extends manned(Machine) {
+export class Corroder extends patched(manned(Machine)) {
   burn = {}; heat = 0; vent = 0; onT = 0;
   muzzle(which) { return super.muzzle(which === 'hbeam' ? 'acbeam' : which); }
   gunnery(dt) { Glider.prototype.laser.call(this, dt); }
@@ -41,15 +77,19 @@ export class Corroder extends manned(Machine) {
   tick(dt) { super.tick(dt); if (this.pilot && !this.pilot.w) this.can = this.vent > 0 ? 'The gun is cooling' : `Heat ${Math.round(this.heat * 100)}%`; }
 }
 /** rockets that find men, machines and aircraft. Keeps its distance */
-export class Hailstorm extends manned(Machine) {
+export class Hailstorm extends patched(manned(Machine)) {
+  /** slow enough to go on firing while it backs away */
+  fightAway(c, R) { const S = this.def; if (this.w[0].total > 0 && this.w[0].next - this.war.time < 4) { this.def = this.slowD ||= { ...S, spd: S.spd * .6 }; super.fightAway(c, R); this.def = S; } else super.fightAway(c, R); }
+  /** the rockets find their way by themselves: the box only has to point roughly there, and up into the sky for a far target */
+  aimWorld(at, dt) { const t = this.target; if (t?.alive && t.def.kind !== 'air') { const d = Math.hypot(at.x - this.pos.x, at.z - this.pos.z); if (d > this.w[0].def.loft) at = { x: at.x, y: this.pos.y + 3 + d * 1.35, z: at.z }; } return super.aimWorld(at, dt) * .2; }
   gunFor(e, d) { const w = this.w[0], k = e.def.kind !== 'air' ? 1 : e.speed > 60 ? .6 : 1.25; return !e.submerged && d < w.def.range * k && d > w.def.min ? w : null; }
   choose() { // helicopters and airships come first
     let b = null, bd = 1e9; for (const [e, v] of this.sees) { if (!e.alive || e.def.kind !== 'air' || e.speed > 60 || this.war.time - v.t > 3) continue; const d = this.dist(e); if (d < bd && this.gunFor(e, d)) { b = e; bd = d; } } if (b) { this.target = b; this.tw = this.w[0]; return { u: b, w: this.tw, d: bd }; } return super.choose(); }
-  fightMove(c, L) { const war = this.war, now = war.time, D = this.def; if (c.d < 130 && !c.u.down) { this.fightAway(c, 260); return; } if (this.sees.has(c.u) || this.target) { this.mode = 'fight'; this.halt(); this.lostC = now; this.status = this.target ? 'Launching rockets' : 'Waiting for a target'; if (Math.abs(this.turret) > 1.9 && now - (this.reT || 0) > 7) { this.reT = now; } return; } super.fightMove(c, L); }
+  fightMove(c, L) { const war = this.war, now = war.time, D = this.def; if (c.d < 80 && !c.u.down) { this.mode = 'fight'; this.fightAway(c, 200); this.status = this.target ? 'Pulling back and firing' : 'Pulling back'; return; } if (this.sees.has(c.u) || this.target) { this.mode = 'fight'; this.halt(); this.lostC = now; this.status = this.target ? 'Launching rockets' : 'Waiting for a target'; if (Math.abs(this.turret) > 1.9 && now - (this.reT || 0) > 7) { this.reT = now; } return; } super.fightMove(c, L); }
 }
 
 // ================================================================================================ walking guns
-class Brawler extends manned(Walker) {
+class Brawler extends patched(manned(Walker)) {
   /** walks at the enemy until everything is in reach, then moves around him while the guns work */
   brawl(c, R, F) {
     const war = this.war, now = war.time, D = this.def, vis = this.sees.has(c.u), q = this.goalLeft(); this.mode = 'fight'; this.faceY = angTo(this.pos, c); this.sitW = 0; if (this.revT > now) { this.status = 'Backing off'; return; }
@@ -62,7 +102,7 @@ export class Hulk extends Brawler { fightMove(c) { this.brawl(c, c.u.def.kind ==
 
 // ================================================================================================ the giant
 /** the longest gun there is. Once it has begun to charge it goes on charging, whatever happens around it, and then it fires */
-export class Doomsday extends manned(Machine) {
+export class Doomsday extends patched(manned(Machine)) {
   turnTo = null; cg0 = 0; cgL = 0;
   gunFor(e, d) { const w = this.w[0]; if (e.submerged || e.def.kind === 'air' && !(e.def.wide && e.speed < 12) || d > w.def.range || d < w.def.min || e === this.skip && this.war.time < this.skipT) return null; return w; }
   choose() { const t = this.target, now = this.war.time, s = t && this.sees.get(t); if (this.cg0 && t?.alive && s && now - s.t < 4 && this.gunFor(t, this.dist(t))) { this.tw = this.w[0]; return { u: t, w: this.tw, d: this.dist(t) }; } return super.choose(); }
@@ -86,11 +126,21 @@ export class Doomsday extends manned(Machine) {
 // ================================================================================================ the gunship
 /** does not dart in and out like the others: it comes close, hangs around its victim and fires with everything until nothing is left */
 export class Vulture extends Heli {
+  pad = null; padT = 0;
+  /** badly hurt and nobody around: now and then it comes down beside the men and lets them work on it */
+  comeDown() {
+    const war = this.war, now = war.time, p = this.pos, M = this.mind(), q = this.hp / this.maxHp, L = this.pad; if (now - this.lastHit < 3 || now - (this.warned || -9) < 3 || now < this.breakT) { if (L) { this.pad = null; this.padT = now + 25; this.hold = false; this.settle = 0; } return false; }
+    if (!L) { if (q > .55 || now < this.padT) return false; this.padT = now + 9 + war.rnd() * 8; const h = war.rnd() < .7 && handFor(this, 320); if (!h) return false; if (!this.quiet(h.pos, 90) && war.rnd() > .15) return false; const z = this.findLZ({ x: h.pos.x, z: h.pos.z, R: [7, 34] }); if (!z) return false; this.pad = { x: z.x, z: z.z, t: now + 75, h }; return this.comeDown(); }
+    if (q > .97 || now > L.t || !L.h.alive && !(this.hands || []).some(u => u.alive && u.mend === this)) { this.pad = null; this.padT = now + 20; this.hold = false; this.settle = 0; return false; }
+    this.target = null; this.phase = null; const d = Math.hypot(L.x - p.x, L.z - p.z); if (d > 24 && !L.in) { this.move(L.x, L.z, this.def.spd * .7, d > 150 ? this.def.alt * .7 : 15); this.status = 'Flying to a repair'; L.t = now + 75; return true; }
+    this.move(L.x, L.z, 5, 6); this.status = 'Landing for repairs'; if (d < 5 || L.in) { L.in = 1; this.settle = .05; this.face = this.yaw; if (p.y - this.floor(p.x, p.z) < .9) { this.hold = true; this.wantFix = now; this.status = (this.hands || []).some(u => u.action === 'repair' && u.mend === this) ? 'Being repaired' : 'Waiting for repairs'; } } return true;
+  }
   think() {
+    if (this.spool >= .8 && !this.pilot) { this.settle = 0; this.hold = false; this.face = null; if (this.comeDown() || !(this.hp < this.maxHp * .34) && this.subHunt()) return; }
     const war = this.war, now = war.time, p = this.pos, D = this.def, low = this.hp < this.maxHp * .22; if (!low) { this.scare = 0; this.sore = false; } if (this.spool < .8 || low || now < this.breakT && this.brk || now - (this.warned || -9) < .5) return super.think();
     let c = this.best(u => u.def.kind !== 'air', 1100); const air = [...this.sees].find(([e]) => e.alive && e.def.kind === 'air' && !e.def.jet && this.dist(e) < 330); if (air && (!c || c.d > 240 || this.id % 2)) c = { u: air[0], x: air[0].pos.x, z: air[0].pos.z, d: this.dist(air[0]) }; if (!c) { this.phase = null; return super.think(); }
     const R = c.u.def.kind === 'man' ? 105 : c.u.def.kind === 'air' ? 170 : 145, seen = this.sees.has(c.u); this.settle = 0; this.hold = false; this.phase = 'fire'; this.target = seen ? c.u : this.target?.alive && this.sees.has(this.target) ? this.target : null; const aT = angTo(p, this.target?.pos || c); this.face = aT; if (now > (this.orbT || 0)) { this.orbT = now + 7 + war.rnd() * 9; if (war.rnd() < .5) this.orb *= -1; }
     const a = Math.atan2(p.x - c.x, p.z - c.z), far = c.d > R * 1.7, b = a + (far ? 0 : this.orb * .34); this.move(c.x + Math.sin(b) * R, c.z + Math.cos(b) * R, far ? D.spd * .95 : 13, D.alt * (c.u.def.kind === 'man' ? .8 : 1)); if (far) this.status = 'Closing in'; else if (!/^Firing/.test(this.status) || !this.target) this.status = this.target ? 'Hunting it down' : 'Searching for targets';
   }
 }
-export const WASTE = { purger: Man, warden: Man, hulk: Hulk, outrider: Wheels, corroder: Corroder, hailstorm: Hailstorm, vulture: Vulture, crusher: Wheels, doomsday: Doomsday };
+export const WASTE = { purger: Hand, warden: Hand, hulk: Hulk, outrider: Wheels, corroder: Corroder, hailstorm: Hailstorm, vulture: Vulture, crusher: Wheels, doomsday: Doomsday };

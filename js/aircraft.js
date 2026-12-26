@@ -2,6 +2,7 @@
 // the loitering drone and the small kamikaze drone. Shot-down aircraft keep falling until they hit the ground.
 import { EXTRA } from './maps.js';
 import { Unit, angTo, an } from './unit.js';
+import { WPN } from './defs.js';
 import { clamp, wrap, damp, lerp, noise1 } from './rigmath.js';
 import { heliPilot, heliGuns, jetPilot, jetGuns, fpvPilot } from './pilot.js';
 
@@ -67,6 +68,7 @@ export class Heli extends Flyer {
     if (now - (this.warned || -9) < .5 && now > this.breakT) { this.breakT = now + 3.2; const m = this.threatM, a = m ? Math.atan2(p.x - m.p.x, p.z - m.p.z) + this.orb * 1.2 : this.yaw + 1.5; this.brk = { x: p.x + Math.sin(a) * 170, z: p.z + Math.cos(a) * 170 }; this.waveOff(); } if (this.scare && now - this.scare < .4 && now > this.breakT + 5 && r() < .3) { this.breakT = now + 2.2; const b = this.scareBy; const a = Math.atan2(p.x - b.pos.x, p.z - b.pos.z) + this.orb * .7; this.brk = { x: p.x + Math.sin(a) * 190, z: p.z + Math.cos(a) * 190 }; this.phase = 'evade'; this.fp = this.brk; this.phT = now + 4; this.waveOff(); }
     if (now < this.breakT && this.brk) { this.move(this.brk.x, this.brk.z, D.spd, 9); this.status = 'Evading fire'; this.settle = 0; return; }
     if (this.hp < this.maxHp * .34) this.sore = true; else if (this.hp > this.maxHp * .6) this.sore = false; if (this.sore) { const f = M.mine?.find(u => u !== this && u.def.kind !== 'air') || { pos: this.home }, e = M.intel[0]; let x = f.pos.x || this.home.x, z = f.pos.z || this.home.z; if (e) { const a = Math.atan2(x - e.x, z - e.z); x += Math.sin(a) * 120; z += Math.cos(a) * 120; } this.move(x, z, D.spd * .8, 14); this.hp = Math.min(this.maxHp * .65, this.hp + this.maxHp * .0045); this.status = 'Damaged, being patched up'; this.target = null; return; }
+    if (!this.unloading && this.subHunt()) return;
     if (this.cargo && (this.unloading || this.chance()) && this.insertion()) return; if (D.id === 'blackhawk' || D.id === 'chinook') return this.overwatch();
     // hunters
     const c = this.best((u, c) => u.def.kind !== 'air' && (D.id === 'apache' ? u.def.kind !== 'man' || c.d < 420 : true)); const air = [...this.sees].find(([e, s]) => e.alive && e.def.kind === 'air' && !e.def.jet && this.dist(e) < 340); if (air && r() < .5) { this.target = air[0]; this.face = angTo(p, air[0].pos); }
@@ -84,6 +86,12 @@ export class Heli extends Flyer {
     if (this.phase === 'setup') { this.move(this.fp.x, this.fp.z, D.spd * .85, 20); this.status = 'Lining up for a run'; if (d > 170 && Math.abs(wrap(aT - this.yaw)) < 2 && (Math.hypot(this.fp.x - p.x, this.fp.z - p.z) < 60) || now > this.phT) { this.phase = 'run'; this.phT = now + 12; } }
     else if (this.phase === 'run') { this.face = aT; this.move(c.x + Math.sin(aT) * 60, c.z + Math.cos(aT) * 60, d > 230 ? 34 : 26, clamp(d * .1, 16, 34)); this.status = this.status.startsWith('Firing') ? this.status : 'Attack run'; if (d < 100 || now > this.phT) { this.phase = 'break'; this.phT = now + 3.4; const a = aT + this.orb * 1.15; this.orb *= -1; this.fp = { x: p.x + Math.sin(a) * 160, z: p.z + Math.cos(a) * 160 }; } }
     else { this.move(this.fp.x, this.fp.z, D.spd, 16); this.status = 'Breaking away'; if (now > this.phT) this.phase = null; }
+  }
+  /** a dived submarine nearby: it flies over the place and lets depth charges fall */
+  subHunt() {
+    const war = this.war, now = war.time, p = this.pos, c = this.mind().near(p.x, p.z, 480, 20, c => c.u.submerged)[0]; if (!c || this.def.grp === 'aliens') return false; const near = this.mind().near(p.x, p.z, 260, 6, c => c.u.def.kind !== 'air' && !c.u.submerged && c.u.def.value > 2).length; if (near) return false;
+    const u = c.u, seen = this.sees.has(u), T = 2; this.target = null; this.phase = null; this.face = null; const x = c.x + (seen ? u.vel.x * T : 0), z = c.z + (seen ? u.vel.z * T : 0), d = Math.hypot(x - p.x, z - p.z); this.move(x, z, d > 90 ? this.def.spd * .8 : 11, 20); this.status = 'Hunting a submarine';
+    const w = this.dip ||= { id: 'dipper', def: WPN.dipper, mag: WPN.dipper.mag, burst: 0, next: 0, reload: 0, total: 1e9 }; if (seen && d < 32 && now > w.next) { w.n = (w.n || 0) + 1; w.next = now + (w.n % 3 ? .9 : 6); war.arsenal.shoot(this, w, { x: p.x, y: p.y - 1.5, z: p.z }, { x, y: 0, z }, 0, u); this.status = 'Dropping depth charges'; } return true;
   }
   // ---- troop landing
   waveOff() { if (this.cargo) { this.unloading = false; this.lz = null; this.dropT = this.war.time + 9; } } // shot at while landing: up and away with whoever is still on board

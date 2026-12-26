@@ -12,8 +12,8 @@ patchChunks();
 const OPT = {
   resolution: null, // factor on the pixel budget (linear)
   shadows: [{ shadow: [16, 16, 1536], casc: 2, every: [1, 1] }, { shadow: [1024, 1024, 1536], casc: 0, every: [2, 4] }, { shadow: [2048, 1536, 3072], casc: 0, every: [1, 3] }, { shadow: [3072, 2048, 4096], casc: 0, every: [1, 2] }],
-  grass: [{ grass: .16, grassR: 17 }, { grass: .38, grassR: 28 }, { grass: .8, grassR: 54 }, { grass: 1.2, grassR: 88 }],
-  trees: [{ trees: .42 }, { trees: .60 }, { trees: 1 }, { trees: 1.7 }],
+  grass: [{ grass: .16, grassR: 17 }, { grass: .38, grassR: 28 }, { grass: .85, grassR: 76 }, { grass: 1.25, grassR: 135 }],
+  trees: [{ trees: .42, far: .5 }, { trees: .66, far: .8 }, { trees: 1.5, far: 1.2 }, { trees: 2.8, far: 2.2 }],
   water: [{ mirror: 0, mirrorEvery: 1 }, { mirror: .25, mirrorEvery: 3 }, { mirror: .34, mirrorEvery: 2 }, { mirror: .5, mirrorEvery: 1 }],
   effects: [{ msaa: 0, ao: 0, shafts: 0, fx: .45, bloom: 4 }, { msaa: 0, ao: 5, shafts: 7, fx: .7, bloom: 5 }, { msaa: 4, ao: 8, shafts: 10, fx: 1, bloom: 5 }, { msaa: 4, ao: 13, shafts: 18, fx: 1.25, bloom: 5 }],
 };
