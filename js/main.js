@@ -77,12 +77,12 @@ async function start() {
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
   // all the heavy work is done while the loading picture is up, so nothing stutters in the menu or in a battle
   R.autoQuality = false; if (go) { audio.unlock(); ui.music.lobby(true); } // on the way to a new game: the track of the menu already plays
-  if (R.gpu.soft && !froze) R.setQuality('low'); R.onWarm = k => bar(.88 + .07 * k, `Preparing graphics ${Math.round(k * 100)}%`);
+  const id = R.gpu.name + '|2', was = store.get('fit', '').split('~'), known = auto && was[0] === id; if (R.gpu.soft && !froze) R.setQuality('low'); else if (known && !froze) { R.room = +was[2] || 1; R.setQuality(R.best = was[1]); R.resize(innerWidth, innerHeight); } /* first the right quality, then the shaders: they are built for it */ R.onWarm = k => bar(.88 + .07 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   await ui.cycle(); await world.vis.props.ruins(); await R.ready(); R.onWarm = null; endSheets(); mark('all shaders'); bar(.96, 'Bringing in the vehicles'); await Promise.race([war.view.all, new Promise(r => setTimeout(r, 12000))]); mark('vehicles');
-  if (!froze && !R.gpu.soft) { const id = R.gpu.name + '|2', was = store.get('fit', '').split('~'), room = +store.get('room', 0);
+  if (!froze && !R.gpu.soft) { const room = +store.get('room', 0);
     if (!auto) { if (room > 0) R.room = room; R.resize(innerWidth, innerHeight); if (R.quality !== wish) R.setQuality(wish); }
-    else if (was[0] === id) { R.room = +was[2] || 1; R.setQuality(R.best = was[1]); R.resize(innerWidth, innerHeight); R.autoQuality = true; }
-    else { bar(.98, 'Choosing the best graphics for this computer'); await paint(); await R.autodetect(); store.set('room', R.room); store.set('fit', [id, R.quality, R.room].join('~')); R.autoQuality = true; }
+    else if (known) R.autoQuality = true;
+    else { bar(.98, 'Choosing the best graphics for this computer'); await paint(); await R.autodetect(); store.set('room', R.room); store.set('fit', [id, R.quality, R.room].join('~')); R.autoQuality = true; if (R.quality !== quality) await R.warm(); }
     ui.applyOwn(); }
   for (let i = 0; i < 3; i++) { step(1 / 60); draw(1 / 60); await paint(); } mark('first frame ' + R.quality); ui.optMarks(); bar(1, 'Ready'); clearTimeout(slow); bootDone(); core.done = true; mark('menu');
   if (froze && !R.gpu.soft) $('froze').hidden = false;

@@ -2,7 +2,7 @@
 import { SWAMP } from './map-swamp.js';
 const PI = Math.PI;
 export const BIGSWAMP = {
-  ...SWAMP, id: 'bigswamp', name: 'Great Swamp', dir: 'bigswamp', size: 3072, packed: true, own: ['height.pack', 'map.json', 'mask_a.png', 'mask_b.png'],
+  ...SWAMP, hidden: false, id: 'bigswamp', name: 'Great Swamp', dir: 'bigswamp', size: 3072, packed: true, own: ['height.pack', 'map.json', 'mask_a.png', 'mask_b.png'],
   text: 'The swamp, almost three times as large: 15 islands and 15 flags. For long wars.', load: 'Loading the great swamp',
   outposts: [...SWAMP.outposts, ['eagle', 'Eagle Rock', -1000, -890, 28], ['mill', 'Old Mill', 300, -960, 28], ['timber', 'Timber Camp', 1020, -770, 28], ['depot', 'Fuel Depot', 1040, 220, 30], ['eel', 'Eel Harbour', 820, 950, 30], ['battery', 'South Battery', 330, 1120, 28], ['reed', 'Sunken Village', -205, 1000, 26], ['field', 'Marsh Airfield', -900, 860, 32], ['abbey', 'Abbey Hill', -1060, -30, 28]],
   homes: { 1: ['field', 'mill'], 2: ['field', 'mill', 'eel'], 3: ['field', 'mill', 'eel', 'eagle'] },
