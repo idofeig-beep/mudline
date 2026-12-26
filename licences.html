@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mudline licences</title>
+<style>body{margin:0 auto;max-width:760px;padding:28px 20px 60px;background:#1b1813;color:#f0ebde;font:16px/1.5 system-ui,sans-serif}h1{font-size:30px;margin:0 0 8px}p{color:#b9b2a2}a{color:#e0a765}li{margin:5px 0}</style></head>
+<body><h1>Licences</h1><p>Mudline uses models, textures and sounds that other people share for free. They were changed to fit the game.</p><ul id="l"></ul><p>The game counts visits, devices and battles to become better. These numbers are anonymous (GoatCounter and GameAnalytics).</p>
+<script>fetch('credits.json').then(r=>r.json()).then(L=>{for(const r of L){const i=document.createElement('li'),a=document.createElement('a');a.href=r.url;a.textContent=r.title;i.append(a,' by '+r.author+', '+(r.licence||r.license)+(r.part?' ('+r.part+')':''));document.getElementById('l').append(i)}})</script></body></html>
