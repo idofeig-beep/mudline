@@ -1,4 +1,5 @@
 // The four looks: sky photo, sun, haze, exposure and colour grade.
+import { small } from './textures.js';
 import { getBin } from './bin.js';
 import * as THREE from 'three';
 import { MAP } from './maps.js';
@@ -31,7 +32,7 @@ export function createSky(R) {
   let info = null; const cache = {}, pm = new THREE.PMREMGenerator(R.renderer);
   async function load(k) {
     if (cache[k]) return cache[k]; info ||= await fetch(base + 'sky.json').then(r => r.json());
-    const [bmp, env] = await Promise.all([fetch(base + `sky_${k}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' })), getBin(base + `env_${k}.bin`)]);
+    const [bmp, env] = await Promise.all([fetch(base + `sky_${k}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none' })).then(small), getBin(base + `env_${k}.bin`)]);
     const t = new THREE.Texture(bmp); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
     const rgb = new Uint16Array(env), px = new Uint16Array(256 * 128 * 4), L = LOOKS[k], el = info[k].el * Math.PI / 180, one = THREE.DataUtils.toHalfFloat(1);
     // rotate the environment so its sun matches ours; rows are stored top-down

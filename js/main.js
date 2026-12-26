@@ -1,4 +1,5 @@
 // Boot, main loop and glue between the world, the units and the interface.
+import { lite, mobile, phone, tablet, kind, inApp } from './device.js';
 import * as THREE from 'three';
 import { createRender } from './render.js';
 import { createWorld } from './world.js';
@@ -13,7 +14,8 @@ import { createUnder } from './under.js';
 import { createDayNight } from './daynight.js';
 import { MAP, asset } from './maps.js';
 import { startSheets, endSheets } from './textures.js';
-import { count, mine } from './count.js';
+import { count, told } from './count.js';
+import { stat } from './stats.js';
 
 const PERF = location.hash === '#perf', TEST = navigator.webdriver, $ = i => document.getElementById(i);
 // Settings are kept twice: in the storage that all games of this site share (another one may fill it up or empty it) and in a cookie that belongs to this game alone
@@ -40,11 +42,11 @@ async function start() {
   if (location.hash === '#perf') store.set('trace', '');
   if ($('lt')) $('lt').textContent = MAP.load || 'Loading'; const canvas = $('view');
   let R; if (!TEST) { store.set('boot', Date.now()); addEventListener('pagehide', leave); slow = setTimeout(easy, 30000); }
-  const wish = store.get('q', ''), auto = !wish || wish === 'auto', quality = TEST ? /lite/.test(location.search) ? 'low' : 'medium' : froze ? 'low' : auto ? 'medium' : wish, go = (() => { try { return !!sessionStorage.getItem('mudline.go'); } catch { return false; } })(); // the menu opens with the graphics it keeps: what the player chose, or what fits this graphics card
+  const wish = store.get('q', ''), auto = !wish || wish === 'auto', quality = TEST ? /lite/.test(location.search) ? 'low' : 'medium' : froze || mobile && auto ? 'low' : auto ? 'medium' : wish, go = (() => { try { return !!sessionStorage.getItem('mudline.go'); } catch { return false; } })(); // the menu opens with the graphics it keeps: what the player chose, or what fits this graphics card
   if (!TEST) { startSheets(); // the big files start on their way now and not one after another
     const at = f => new URL('../assets/' + f, import.meta.url).href; for (const u of ['mod_c.webp', 'mod_n.webp', 'models.json', 'plants_c.webp', 'plants_n.webp', 'imp_c.webp', 'imp_n.webp', 'imp.json', 'blast_a.webp', 'blast_b.webp', 'smoke_a.webp', 'smoke_b.webp', 'glow.webp', 'holes_c.webp', 'holes_n.webp', 'waves.webp'].map(asset).concat(['snd/snd0.bin', 'snd/snd1.bin', 'units/detail.webp', 'units/camo.webp', 'units/soldier.bin', 'units/weapons.bin', 'units/weapons_far.bin', 'units/fut_men.bin', 'units/alien_men.bin', 'units/waste_men.bin'].map(at))) fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); }
   try { R = createRender({ canvas, quality }); } catch (e) { return fail('This game needs WebGL 2. Turn on hardware acceleration in your browser, then reload.', e); }
-  R.lowMem = froze; R.early();
+  R.lowMem = lite; R.early(); if (!go) stat.loading(froze);
   if (R.gpu.soft) { const t = / Claude\//.test(navigator.userAgent) ? 'This window is not using your graphics card, so the game will be very slow here. Copy the link and open it in Chrome or Edge instead.' : 'Your browser is not using your graphics card, so the game will be very slow. Turn on “graphics acceleration” in the browser settings, then restart the browser.'; for (const i of ['soft', 'soft2']) { $(i).textContent = t; $(i).hidden = false; } }
   canvas.addEventListener('webglcontextlost', () => { if (!$('load')) return; fail('Your graphics card ran out of room while loading.', 'context lost'); easy(); });
   R.resize(innerWidth, innerHeight);
@@ -77,22 +79,32 @@ async function start() {
   if (TEST) { Object.assign(window, { G: { R, world, fx, audio, cam, war, ui, time, THREE, step, draw } }); step(1 / 60); $('load').remove(); return; }
   // all the heavy work is done while the loading picture is up, so nothing stutters in the menu or in a battle
   R.autoQuality = false; audio.unlock(); ui.music.lobby(true); // the track of the menu starts as soon as the browser allows it
-  const id = R.gpu.name + '|2', was = store.get('fit', '').split('~'), known = auto && was[0] === id; if (R.gpu.soft && !froze) R.setQuality('low'); else if (known && !froze) { R.room = +was[2] || 1; R.setQuality(R.best = was[1]); R.resize(innerWidth, innerHeight); } /* first the right quality, then the shaders: they are built for it */ R.onWarm = k => bar(.88 + .07 * k, `Preparing graphics ${Math.round(k * 100)}%`);
+  if (mobile) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } } // iPhones: sound also when the switch at the side is on silent
+  const id = R.gpu.name + '|2', was = store.get('fit', '').split('~'), known = auto && was[0] === id; if (R.gpu.soft && !froze) R.setQuality('low'); else if (known && !froze && !mobile) { R.room = +was[2] || 1; R.setQuality(R.best = was[1]); R.resize(innerWidth, innerHeight); } /* first the right quality, then the shaders: they are built for it */ R.onWarm = k => bar(.88 + .07 * k, `Preparing graphics ${Math.round(k * 100)}%`);
   await ui.cycle(); await world.vis.props.ruins(); await R.ready(); R.onWarm = null; endSheets(); mark('all shaders'); bar(.96, 'Bringing in the vehicles'); await Promise.race([war.view.all, new Promise(r => setTimeout(r, 12000))]); mark('vehicles');
-  if (!froze && !R.gpu.soft) { const room = +store.get('room', 0);
+  if (mobile && auto) ui.applyOwn(); else if (!froze && !R.gpu.soft) { const room = +store.get('room', 0);
     if (!auto) { if (room > 0) R.room = room; R.resize(innerWidth, innerHeight); if (R.quality !== wish) R.setQuality(wish); }
     else if (known) R.autoQuality = true;
     else { bar(.98, 'Choosing the best graphics for this computer'); await paint(); await R.autodetect(); store.set('room', R.room); store.set('fit', [id, R.quality, R.room].join('~')); R.autoQuality = true; if (R.quality !== quality) await R.warm(); }
     ui.applyOwn(); }
-  for (let i = 0; i < 3; i++) { step(1 / 60); draw(1 / 60); await paint(); } mark('first frame ' + R.quality); ui.optMarks(); bar(1, 'Ready'); clearTimeout(slow); bootDone(); core.done = true; mark('menu');
-  if (froze && !R.gpu.soft) $('froze').hidden = false;
-  if (!go) count('/mudline', 'Opened the game'); if (/^#(me|notme)$/.test(location.hash)) ui.say(mine ? 'Your own visits are not counted any more' : 'Your visits are counted');
+  for (let i = 0; i < 3; i++) { step(1 / 60); draw(1 / 60); await paint(); } mark('first frame ' + R.quality); ui.optMarks(); bar(1, 'Ready'); clearTimeout(slow); bootDone(); core.done = true; mark('menu'); if (!go) stat.ready(R);
+  if (froze && !R.gpu.soft && !mobile) $('froze').hidden = false;
+  if (!go) count('/mudline', 'Opened the game'); if (told) ui.say(told === 'on' ? 'Your own visits are not counted any more' : 'Your visits are counted');
   if (audio.ctx && audio.ctx.state !== 'running') { // no browser lets a page make a sound before the first click: so that click opens the menu, and the music is there from its first moment
-    const t = $('lt'); t.textContent = 'Click to start'; t.classList.add('tap'); await new Promise(r => { let w = 0; const E = ['pointerdown', 'keydown'], f = () => { for (const e of E) removeEventListener(e, f); clearInterval(w); audio.unlock(); r(); }; for (const e of E) addEventListener(e, f); w = setInterval(() => { if (audio.ctx.state === "running") f(); }, 200); }); t.textContent = ''; }
+    const t = $('lt'); t.textContent = mobile ? 'Tap to start' : 'Click to start'; t.classList.add('tap'); await new Promise(r => { let w = 0; const E = mobile ? ['touchend', 'click', 'keydown'] : ['pointerdown', 'keydown'], f = () => { for (const e of E) removeEventListener(e, f); clearInterval(w); audio.unlock(); r(); }; for (const e of E) addEventListener(e, f); w = setInterval(() => { if (audio.ctx.state === "running") f(); }, 200); }); t.textContent = ''; }
   ui.arrive(); $('load').classList.add('off'); setTimeout(() => $('load')?.remove(), 1200);
-  addEventListener('resize', () => R.resize(innerWidth, innerHeight));
+  let rw = innerWidth, rh = innerHeight; const fit = () => { if (innerWidth === rw && innerHeight === rh || !innerWidth) return; rw = innerWidth; rh = innerHeight; R.resize(rw, rh); }; addEventListener('resize', fit);
+  if (mobile) phones(fit);
+  function phones(fit) {
+    for (const n of ['orientationchange', 'pageshow']) addEventListener(n, () => { for (const t of [60, 300, 900]) setTimeout(fit, t); }); globalThis.visualViewport?.addEventListener('resize', fit); // some phones tell the new size late
+    let lock = null; const wake = async () => { try { if (!document.hidden && !document.body.classList.contains('menu') && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen'); } catch { } }; setInterval(wake, 5000); // the screen stays on during a battle
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { audio.ctx?.suspend?.(); if (!document.body.classList.contains('menu') && !ui.net?.on) ui.menu(true); } else { audio.unlock(); fit(); } }); // a call or another app: the battle waits in the menu
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); try { ui.save(); } catch { } const d = document.createElement('div'); d.id = 'gate'; d.innerHTML = '<p>Your phone needed the memory for something else. Your battle is saved</p><button>Continue</button>'; d.lastChild.onclick = () => location.reload(); document.body.append(d); });
+  }
   let last = performance.now(); const idle = () => R.gpu.soft && !cam.enabled && performance.now() - shown < 4000; // without a graphics card the menu background is a still picture, so the buttons stay quick
-  const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; const w0 = performance.now(); R.crowd += (Math.max(war.busy || 0, R.strain) - R.crowd) * Math.min(1, dt * .7); step(dt); const d0 = performance.now(); draw(dt); shown = performance.now(); R.drawMs = shown - d0; R.workMs += (shown - w0 - R.workMs) * .06; };
+  // phones: when the picture is slow for some seconds it is drawn with fewer pixels, step by step. Computers keep their sharpness
+  let was_ = last, eT = 0, eN = 0; const ease = d => { if (d > .4) return; eT += d; eN++; if (eT < 4) return; const ms = eT / eN * 1000; eT = eN = 0; if (ms > 36 && R.room > .5 && !R.own) { R.room = Math.max(.5, R.room * .85); R.resize(rw = innerWidth, rh = innerHeight); } };
+  const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)); ui.frame((t - last) / 1000); last = t; if (document.hidden || idle()) return; if (mobile) ease((t - was_) / 1000); was_ = t; const w0 = performance.now(); R.crowd += (Math.max(war.busy || 0, R.strain) - R.crowd) * Math.min(1, dt * .7); step(dt); const d0 = performance.now(); draw(dt); shown = performance.now(); R.drawMs = shown - d0; R.workMs += (shown - w0 - R.workMs) * .06; };
   requestAnimationFrame(loop);
   window.MUDLINE = { R, world, war, fx, cam, audio, time, ui };
   if (location.hash === '#perf') { perf(R, ui, step, draw); }

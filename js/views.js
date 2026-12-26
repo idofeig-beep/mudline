@@ -1,5 +1,6 @@
 // views.js: everything that turns simulated units into pictures and sound. One view object per unit; detail and
 // animation rate depend on the distance to the camera.
+import { lite } from './device.js';
 import * as T from 'three';
 import { TEAMS, UNIT } from './units-data.js';
 import { createBatch, LAYER } from './batch.js';
@@ -194,6 +195,6 @@ export async function createViews(war, onProgress) {
     const gun = MD.lodMesh(new T.Mesh(K.weapon(['m4']), K.wmat)); gun.receiveShadow = true; gun.matrixAutoUpdate = false; add(gun); const d = new T.Mesh(new T.CircleGeometry(1, 8), disc()); d.matrixAutoUpdate = false; add(d); contact.warm(true);
     R.ready = async () => { scene.add(warm); const p = cam.position; for (const m of warm.children) { m.matrix.makeScale(9, 9, 9).setPosition(p.x, p.y - 60, p.z); m.matrixWorldNeedsUpdate = true; } warm.updateMatrixWorld(true); await ready?.(); scene.remove(warm); contact.warm(false);
       setPrime(m => { const r = R.renderer, old = r.getRenderTarget(); r.setRenderTarget(R.targets.opaque); r.compile(m, cam, scene); r.setRenderTarget(old); r.initTexture(m.skeleton.boneTexture); }); for (const b of used.splice(0)) freeBody(b); for (let i = 0; i < 96; i++) { stock('man', 96); if (i < 28) stock('veh', 28); await breathe(); } stock('ghostM', 2); stock('ghostV', 2);
-      startPlaying(); live = true; api.all = (async () => { await breathe(); for (const id of ['abrams', 't90', 'btr', 'apache', 'blackhawk', ...Object.keys(VEH).filter(k => !LAZY.has(k))]) await loadVehicle(id).catch(e => console.warn('model', id, e)); api.loaded = true; })(); }; }
+      startPlaying(); live = true; api.all = (async () => { await breathe(); if (lite) { api.loaded = true; return; } /* phones: a vehicle is loaded when somebody buys it */ for (const id of ['abrams', 't90', 'btr', 'apache', 'blackhawk', ...Object.keys(VEH).filter(k => !LAZY.has(k))]) await loadVehicle(id).catch(e => console.warn('model', id, e)); api.loaded = true; })(); }; }
   return api;
 }

@@ -1,5 +1,6 @@
 // modes.js: Conquest and Last Stand on top of the free battle. Money, prices, upgrades, support strikes, the enemy's buyer, waves
 // and the end of the game. Knows nothing about the screen (tools/match.mjs plays whole matches without one).
+import { mobile } from './device.js';
 import { TEAMS, UNIT } from './units-data.js';
 import { WPN } from './defs.js';
 import { Machine } from './machines.js';
@@ -83,7 +84,7 @@ export function createModes(war) {
   const income = w => { const t = teamOf(w); if (G.out[t] < 0) return 0; if (G.vs && t !== G.home) return ((G.wave.pot > 0 ? G.wave.rate : 0) + 6 + G.wave.n * 1.5 + 4 * lvl(w, 'supply')) / G.mates[t].length; const f = G.kind === 'conquest' ? BASE + FLAG * flags(t) : BASE + 2; const s = (f + 4 * lvl(w, 'supply')) * share(w, RATE) * (G.watch && G.kind === 'conquest' ? WATCH[G.teams.length] : 1); return ours(t) || G.kind !== 'conquest' ? s : s * (G.watch ? 1 : G.lv.pay); };
   const count = (w, all) => { const t = teamOf(w); let n = 0; for (const u of war.units) if (u.team === t && (all || ownerOf(u) === w) && u.alive && !u.guest && u.def.id !== 'hq' && u.def.id !== 'crew') n += 1 + (u.cargo?.length || 0); return n; };
   /** how many soldiers and vehicles one side may have at once. With several enemies each of them gets fewer, or the battle would be too much for the computer */
-  const held = w => count(w), cap = (w = G.me) => { const t = teamOf(w), i = w === t ? 0 : +w.split(':')[1], n = wallets(t).length; if (G.watch && G.kind === 'conquest') return Math.min(64, Math.floor(138 / G.teams.length)); return ours(t) || G.vs ? Math.round((G.hum[t] > 1 ? EVEN[n - 1] : ROOM[n - 1][i]) * (G.foes > 1 ? .92 : 1) * (Object.values(G.hum).filter(Boolean).length > 1 ? .75 : 1)) : G.kind === 'last' ? CAP : G.foes < 2 ? wallets(G.home).length > 1 ? 86 : 100 : G.foes === 2 ? 64 : 48; };
+  const held = w => count(w), cap = (w = G.me) => { const n = cap_(w); return mobile && Object.values(G.hum || {}).reduce((a, b) => a + (+b || 0), 0) < 2 ? Math.max(20, Math.round(n * .6)) : n; }, cap_ = w => { const t = teamOf(w), i = w === t ? 0 : +w.split(':')[1], n = wallets(t).length; if (G.watch && G.kind === 'conquest') return Math.min(64, Math.floor(138 / G.teams.length)); return ours(t) || G.vs ? Math.round((G.hum[t] > 1 ? EVEN[n - 1] : ROOM[n - 1][i]) * (G.foes > 1 ? .92 : 1) * (Object.values(G.hum).filter(Boolean).length > 1 ? .75 : 1)) : G.kind === 'last' ? CAP : G.foes < 2 ? wallets(G.home).length > 1 ? 86 : 100 : G.foes === 2 ? 64 : 48; };
   const earn = (t, n, why, pos) => { if (!(t in G.money) || !n) return; n = Math.max(5, Math.round(n / 5) * 5); G.money[t] += n; G.made[t] += n; war.emit('earn', { team: t, amount: n, why, pos }); };
 
   // ------------------------------------------------------------------ where new units may arrive

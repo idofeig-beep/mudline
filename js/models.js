@@ -3,6 +3,7 @@
 // A .bin holds one vertex buffer with all levels of detail in the index buffer (LOD0|LOD1|LOD2).
 // A unit is ONE skinned mesh (moving parts are bones), so a tank or a soldier is a single draw call,
 // and switching detail is only a change of the draw range (see lodMesh).
+import { small } from './textures.js';
 import * as T from 'three';
 import { getBin } from './bin.js';
 import { breathe } from './work.js';
@@ -14,7 +15,7 @@ export let anisotropy = 4;
 export const setAnisotropy = n => { anisotropy = n; };
 
 async function image(bytes, srgb) {
-  const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const bmp = await small(await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
   const t = new T.Texture(bmp);
   t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = anisotropy;
   t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.needsUpdate = true;

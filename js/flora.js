@@ -1,6 +1,7 @@
 // Trees, bushes, logs, grass, reeds, ferns, lily pads.
 //  near: real branches + leaf cards (2 levels) | far: 64-direction octahedral impostors, one draw call for the whole forest
 //  grass & reeds: nothing is stored; tiles around the camera are filled by the vertex shader from the terrain masks
+import { lite } from './device.js';
 import { ZONE_GLSL } from './zones.js';
 import * as THREE from 'three';
 import { growTree, VARIANTS, TYPEVAR, SHRUB0, BAKED, IMPOF as IMP, specOf, CELL } from './treegen.js';
@@ -23,7 +24,7 @@ const LEAFLIGHT = /* glsl */`
 
 export async function createFlora({ R, map, world, trees, bushes, logs, stumps, onProgress }) {
   const ren = R.renderer, T = world.vis.terrain, lowMem = !!R.lowMem;
-  const [barkC, barkN, pc, pn, impC, impN, impInfo] = await Promise.all([sheetArray('bark_c.webp', 768, 4, 4, true, R), sheetArray('bark_n.webp', 512, 4, 4, false, R), imageTex('plants_c.webp', true, R, { aniso: 4 }), imageTex('plants_n.webp', false, R), sheetArray('imp_c.webp', 1280, 4, 16, true, R, 1), sheetArray('imp_n.webp', 640, 4, 16, false, R, 1), fetch(asset('imp.json')).then(r => r.json())]);
+  const [barkC, barkN, pc, pn, impC, impN, impInfo] = await Promise.all([sheetArray('bark_c.webp', 768, 4, 4, true, R), sheetArray('bark_n.webp', 512, 4, 4, false, R), imageTex('plants_c.webp', true, R, { aniso: 4 }), imageTex('plants_n.webp', false, R), sheetArray('imp_c.webp', 1280, 4, 16, true, R, 1, lite ? 4 : 0), sheetArray('imp_n.webp', 640, 4, 16, false, R, 1, lite ? 4 : 0), fetch(asset('imp.json')).then(r => r.json())]);
   for (const t of [impC, impN]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; onProgress(.42, 'Growing the forest');
   // ---- how much sky the ground sees + where grass may not grow
   { const n = HN / 4, d = new Float32Array(n * n), o = new Uint8Array(n * n * 4), s = 4; const disc = (x, z, r, k) => { const i0 = Math.max(0, (x - r - HO) / s | 0), i1 = Math.min(n - 1, (x + r - HO) / s | 0), j0 = Math.max(0, (z - r - HO) / s | 0), j1 = Math.min(n - 1, (z + r - HO) / s | 0); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = Math.hypot(i * s + s / 2 + HO - x, j * s + s / 2 + HO - z) / r; if (q < 1) d[j * n + i] += k * (1 - q * q); } };
@@ -95,7 +96,8 @@ export async function createFlora({ R, map, world, trees, bushes, logs, stumps, 
   items.forEach((it, i) => { write(i, it); it.o.fi = i; it.i = i; let c = cells[it.c]; if (!c) { const x = (it.c % CG) * CELLS + C0, z = (it.c / CG | 0) * CELLS + C0; c = cells[it.c] = { runs: [], a: i, b: i, box: new THREE.Box3(new THREE.Vector3(x - 6, 1e9, z - 6), new THREE.Vector3(x + CELLS + 6, -1e9, z + CELLS + 6)), x0: x, z0: z, trees: 0 }; } c.b = i + 1; c.box.min.y = Math.min(c.box.min.y, it.y - 1); c.box.max.y = Math.max(c.box.max.y, it.y + specOf(it.v).h * it.s * 1.15); const u = c.runs.at(-1); if (u && u.v === it.v) u.b = i + 1; else c.runs.push({ v: it.v, a: i, b: i + 1, shrub: !!it.shrub }); if (!it.shrub) c.trees++; });
   const live = cells.filter(Boolean);
   // a bucket = one instanced mesh whose buffer is refilled with whole cell runs
-  const mkGeo = (attrs, index, cap) => { const g = new THREE.InstancedBufferGeometry(); for (const k in attrs) g.setAttribute(k, attrs[k]); if (index) g.setIndex(index); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * F), F); b.setUsage(THREE.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return { g, b, n: 0, cap }; };
+  const gone = lite ? function () { this.array = new this.array.constructor(0); } : null; // phones: once the graphics card has the shape of a tree, the copy in memory goes
+  const mkGeo = (attrs, index, cap) => { const g = new THREE.InstancedBufferGeometry(); if (gone) { for (const k in attrs) attrs[k].onUpload(gone); index?.onUpload(gone); } for (const k in attrs) g.setAttribute(k, attrs[k]); if (index) g.setIndex(index); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * F), F); b.setUsage(THREE.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(b, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return { g, b, n: 0, cap }; };
   const all = new THREE.Group(); all.name = 'flora'; all.matrixAutoUpdate = false; R.scene.add(all);
   const bucket = (attrs, index, cap, m, dm, layer, order) => { const k = mkGeo(attrs, index, cap), me = new THREE.Mesh(k.g, m); me.frustumCulled = false; me.matrixAutoUpdate = false; if (dm) { me.castShadow = true; me.customDepthMaterial = dm; } me.layers.set(layer); me.renderOrder = order || 0; me.userData.mirror = 1; all.add(me); k.me = me; return k; };
   const put = (k, a, b) => { const n = Math.min(b - a, k.cap - k.n); if (n <= 0) return; k.b.array.set(D.subarray(a * F, (a + n) * F), k.n * F); k.n += n; };

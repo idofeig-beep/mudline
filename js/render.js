@@ -1,5 +1,6 @@
 // Frame pipeline: sun shadows -> water mirror -> opaque scene (MSAA) -> AO -> water + particles -> sun shafts -> motion blur / depth of field -> bloom -> film look + AA -> edge-aware upscale + sharpen.
 // The scene is drawn with a fixed budget of pixels per quality level; the picture is then enlarged to the canvas, so window size hardly matters for speed.
+import { mobile } from './device.js';
 import { EXTRA } from './maps.js';
 import * as THREE from 'three';
 import { turn } from './work.js';
@@ -18,7 +19,7 @@ const OPT = {
   effects: [{ msaa: 0, ao: 0, shafts: 0, fx: .45, bloom: 4 }, { msaa: 0, ao: 5, shafts: 7, fx: .7, bloom: 5 }, { msaa: 4, ao: 8, shafts: 10, fx: 1, bloom: 5 }, { msaa: 4, ao: 13, shafts: 18, fx: 1.25, bloom: 5 }],
 };
 const PRE = { low: [.64, 1, 1, 0, 0, 0], medium: [.80, 1, 1, 1, 1, 1], high: [1, 2, 2, 2, 2, 2], ultra: [1.37, 3, 3, 3, 3, 3] }, NAMES = ['resolution', 'shadows', 'grass', 'trees', 'water', 'effects'];
-const PIXELS = 1.7e6, CANVAS = 2.6e6; // drawn pixels at resolution 1, and the most the canvas itself may have
+const PIXELS = mobile ? 1.35e6 : 1.7e6, CANVAS = mobile ? 1.25e6 : 2.6e6; // drawn pixels at resolution 1, and the most the canvas itself may have
 const derive = o => Object.assign({ res: o.resolution, lights: 4 }, ...NAMES.slice(1).map(n => OPT[n][o[n]]));
 const preset = q => Object.fromEntries(NAMES.map((n, i) => [n, (PRE[q] || PRE.high)[i]]));
 export const CASC = [24, 104, 0, 1240 + EXTRA * 1.35]; // half size in metres of each cascade (2 is unused); the last one covers the whole map and is only redrawn when something fell down
@@ -149,7 +150,7 @@ export function createRender({ canvas, quality = 'high' }) {
   let vw = 4, vh = 4, W0 = 4, H0 = 4; const setSize = (t, w, h) => t.setSize(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)));
   R.room = 1; // how many more pixels a quick graphics card draws: large screens get their full size instead of a stretched picture
   function alloc() { const px = PIXELS * R.room * R.q.res * R.q.res * R.scale * R.scale, s = Math.min(1, Math.sqrt(px / (W0 * H0))); vw = Math.max(16, Math.round(W0 * s)); vh = Math.max(16, Math.round(H0 * s)); for (const t of [A, B, CC, LD, LD2]) setSize(t, vw, vh); if (SEA.width > 4) setSize(SEA, vw, vh); setSize(UP, W0, H0); for (const t of [AO1, AO2]) setSize(t, vw / 2, vh / 2); for (const t of [VL, VL2]) setSize(t, vw / 3, vh / 3); const m = Math.max(R.q.mirror, .05); setSize(mirror, vw * m, vh * m); mirrorNew = true; bl.forEach((t, i) => setSize(t, vw >> (i + 1), vh >> (i + 1))); bu.forEach((t, i) => setSize(t, vw >> (i + 1), vh >> (i + 1))); W[10].set(vw, vh, 1 / vw, 1 / vh); R.cut = true; }
-  R.resize = (w, h) => { if (!(w > 0 && h > 0)) return; const d = Math.min(window.devicePixelRatio || 1, 2), cap = Math.min(1, Math.sqrt(CANVAS * Math.max(1, R.room) / (w * h * d * d))); R.box = [w, h]; renderer.setPixelRatio(1); W0 = Math.round(w * d * cap); H0 = Math.round(h * d * cap); renderer.setSize(W0, H0, false); camera.aspect = w / h; camera.updateProjectionMatrix(); alloc(); };
+  R.resize = (w, h) => { if (!(w > 0 && h > 0)) return; const d = Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 2), cap = Math.min(1, Math.sqrt(CANVAS * Math.max(1, R.room) / (w * h * d * d))); R.box = [w, h]; renderer.setPixelRatio(1); W0 = Math.round(w * d * cap); H0 = Math.round(h * d * cap); renderer.setSize(W0, H0, false); camera.aspect = w / h; camera.updateProjectionMatrix(); alloc(); };
   /** how far small things are drawn: 1 = normal. Plants, ground detail, rocks, buildings and units all follow it */
   R.view = 1; R.setView = v => { R.view = v; for (const f of R.onQuality) f(R.q, R.quality, R.q); };
   function apply() { const ms = R.q.msaa, o = R.q; R.q = derive(R.options); if (ms !== R.q.msaa) makeA(); buildShadowMaps(); alloc(); pAO.uniforms.N.value = R.q.ao; pVL.uniforms.N.value = R.q.shafts; R.staticShadowDirty = true; for (const f of R.onQuality) f(R.q, R.quality, o); }

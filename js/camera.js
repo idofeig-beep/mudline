@@ -5,6 +5,7 @@ const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k,
 
 export function createCam({ R, world, dom }) {
   const c = R.camera, keys = new Set(), look = { yaw: 0, pitch: -.4, ty: 0, tp: -.4 }, vel = new THREE.Vector3(), pos = new THREE.Vector3(), want = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3(), tmp = new THREE.Vector3();
+  const lens = f => c.aspect < 1 ? 2 * Math.atan(Math.tan(f * PI / 360) * Math.min(1.6, c.aspect ** -.62)) * 180 / PI : f; // a phone held upright sees more above and below, or it would look through a slit
   let btn = -1, sx = 0, sy = 0, moved = 0, boost = 1, dolly = 0, trauma = 0, st = 0, fov = 50, tfov = 50, fly = null, unit = null, orb = { yaw: 0, pitch: .28, dist: 12, ty: 0, tp: .28, td: 12, u: new THREE.Vector3(), init: false }, dir = null, t = 0, turnX = 0, turnY = 0;
   const cam = { leftLook: false, /** mouse look: moving the mouse alone turns the view (ui.js switches it with Ctrl) */ mouse: false, steer(on) { cam.mouse = on; btn = -1; cam.dragging = false; }, turnBy(dx, dy) { dx = clamp(dx, -300, 300); dy = clamp(dy, -300, 300); swing(dx, dy, .0021 * (c.fov / 50) * cam.sens); }, sens: 1, dragging: false, pos, enabled: true, onUser: null, speed: 1,
     setPos(x, y, z, yaw = look.yaw, pitch = look.pitch) { pos.set(x, y, z); look.yaw = look.ty = yaw; look.pitch = look.tp = pitch; vel.set(0, 0, 0); fly = null; unit = null; R.subject = R.focus = null; R.cut = true; fov = tfov = 50; apply(0); },
@@ -37,6 +38,15 @@ export function createCam({ R, world, dom }) {
   dom.addEventListener('pointermove', e => { if (cam.mouse) { if (cam.enabled && !cam.rig) cam.turnBy(e.movementX || 0, e.movementY || 0); return; } if (btn < 0) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = e.clientX; sy = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved > 5) cam.dragging = true; if (!cam.dragging) return; swing(dx, dy, dir ? .0042 : .0042 * (c.fov / 50) * Math.min(1.4, 900 / innerHeight)); });
   const up = () => { btn = -1; setTimeout(() => { cam.dragging = false; }, 0); }; dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
   dom.addEventListener('wheel', e => { e.preventDefault(); const k = clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) / 100; if (dir) { grab(dir); dir.my.td = clamp(dir.my.td * Math.exp(k * .16), 1.6, 320); return; } if (unit) orb.td = clamp(orb.td * Math.exp(k * .16), (unit.def?.radius || 1) * 1.2 + 1.2, 260); else dolly -= k * (6 + heightOver() * .28); fly = null; }, { passive: false });
+  // ---- fingers (touch.js). far: how far away the ground in the middle of the picture is
+  const far = () => { const h = Math.max(2, heightOver()), s = Math.max(.1, Math.sin(Math.max(.06, -look.pitch))); return clamp(h / s, 6, Math.min(420, h * 6 + 25)); };
+  cam.halt = () => { vel.set(0, 0, 0); fly = null; dolly = 0; };
+  const slide = (dx, dy, o) => { const k = 2 * far() * Math.tan(c.fov * PI / 360) / innerHeight, up = Math.min(2.4, 1 / Math.max(.3, -Math.sin(Math.min(-.1, look.pitch)))) * dy * k; return o.set(Math.cos(look.yaw) * dx * k + Math.sin(look.yaw) * up, 0, -Math.sin(look.yaw) * dx * k + Math.cos(look.yaw) * up); };
+  /** one finger: the ground stays under it. With a unit or the film camera it circles instead */
+  cam.pan = (dx, dy) => { if (dir || unit) return swing(dx, dy, .0052); pos.add(slide(dx, dy, tmp)); vel.set(0, 0, 0); fly = null; };
+  cam.fling = (x, y) => { if (dir || unit) return; const L = Math.hypot(x, y); if (L < 120) return; const k = Math.min(1, 1700 / L); vel.copy(slide(x * k, y * k, tmp)); };
+  /** two fingers: q = how much further apart, a = turned by, dx dy = moved by */
+  cam.pinch = (q, a, dx, dy) => { if (dir) { grab(dir); dir.my.td = clamp(dir.my.td / q, 1.6, 320); swing(dx, dy, .004); dir.my.ty += a; return; } if (unit) { orb.td = clamp(orb.td / q, (unit.def?.radius || 1) * 1.2 + 1.2, 260); swing(dx, dy, .004); orb.ty += a; orb.free = 4; return; } fly = null; vel.set(0, 0, 0); const d = far(); dolly += d * (1 - 1 / clamp(q, .5, 2)); const w = a + dx * .0032, x = pos.x + Math.sin(look.yaw) * d, z = pos.z + Math.cos(look.yaw) * d; look.yaw += w; look.ty = look.yaw; pos.x = x - Math.sin(look.yaw) * d; pos.z = z - Math.cos(look.yaw) * d; look.tp = clamp(look.tp - dy * .0036, -1.5, .6); };
   const heightOver = () => Math.max(1, pos.y - Math.max(0, world.height(pos.x, pos.z)));
   // film camera in the player's hand: the film goes on (same subject, same place), but he chooses the side, the height and the distance
   function grab(D) { if (D.my) return; const q = filmAt(D, tmp2), dx = pos.x - q.x, dy = pos.y - q.y, dz = pos.z - q.z, L = Math.max(1.6, Math.hypot(dx, dy, dz)); D.my = { yaw: Math.atan2(dx, dz), pitch: Math.asin(clamp(dy / L, -1, 1)), d: L, at: q.clone() }; D.my.ty = D.my.yaw; D.my.tp = Math.max(-.1, D.my.pitch); D.my.td = Math.min(L, 90); cam.onGrab?.(); }
@@ -53,7 +63,7 @@ export function createCam({ R, world, dom }) {
     if (n < c.near || n > c.near * 1.15) { c.near = n; c.updateProjectionMatrix(); }
   };
   function apply(dt, hand = 0) { // handheld sway + shake on top of the clean pose
-    trauma = Math.max(0, trauma - dt * 1.5); st += dt; const q = trauma * trauma, a = st * 24, h = st * 1.15; c.position.copy(pos); c.position.y += q * .12 * n1(a, 3); c.rotation.set(look.pitch + q * .035 * n1(a, 1) + hand * .0075 * n1(h, 5), look.yaw + PI + q * .035 * n1(a, 7) + hand * .009 * n1(h, 9), q * .03 * n1(a, 4) + hand * .004 * n1(h, 2), 'YXZ'); if (Math.abs(fov - tfov) > .01 || c.fov !== fov) { fov += (tfov - fov) * damp(5, dt || 1); c.fov = fov; c.updateProjectionMatrix(); } clip(); c.updateMatrixWorld(); }
+    trauma = Math.max(0, trauma - dt * 1.5); st += dt; const q = trauma * trauma, a = st * 24, h = st * 1.15; c.position.copy(pos); c.position.y += q * .12 * n1(a, 3); c.rotation.set(look.pitch + q * .035 * n1(a, 1) + hand * .0075 * n1(h, 5), look.yaw + PI + q * .035 * n1(a, 7) + hand * .009 * n1(h, 9), q * .03 * n1(a, 4) + hand * .004 * n1(h, 2), 'YXZ'); if (Math.abs(fov - tfov) > .01 || c.fov !== lens(fov)) { fov += (tfov - fov) * damp(5, dt || 1); c.fov = lens(fov); c.updateProjectionMatrix(); } clip(); c.updateMatrixWorld(); }
 
   // ------------------------------------------------------------------ the director
   const V = (x, y, z) => new THREE.Vector3(x, y, z), eyeH = u => u.down ? .35 : Math.max(.9, Math.min(3, (u.def?.h || (u.def?.radius || .5) * .9) * .75)), up1 = u => u.pos.y + (u.def?.cat === 'infantry' ? (u.down ? .35 : 1.25) : eyeH(u));
